@@ -96,6 +96,7 @@ node skill/handout/scripts/handout.mjs feed
 node skill/handout/scripts/handout.mjs stats
 [ "$(cast call --rpc-url $RPC $HANDOUT 'uniqueHumans()(uint256)')" = "2" ] && ok "uniqueHumans = 2 after 3 claims by 2 people"
 
+if [ "${KEEP:-0}" = "1" ]; then echo; echo "E2E PASS (reclaim skipped so drops stay open)"; echo "fork kept running at $RPC (Handout $HANDOUT); Ctrl-C to stop"; wait $ANVIL; fi
 step "deadline passes; creator reclaims the rest"
 cast rpc --rpc-url $RPC evm_increaseTime 691200 >/dev/null && cast rpc --rpc-url $RPC evm_mine >/dev/null
 C0=$(cast call --rpc-url $RPC $USDT 'balanceOf(address)(uint256)' $CREATOR | awk '{print $1}')
@@ -105,3 +106,7 @@ C1=$(cast call --rpc-url $RPC $USDT 'balanceOf(address)(uint256)' $CREATOR | awk
 [ "$(cast call --rpc-url $RPC $USDT 'balanceOf(address)(uint256)' $HANDOUT | awk '{print $1}')" = "0" ] && ok "contract holds no USDT"
 
 echo; echo "E2E PASS"
+if [ "${KEEP:-0}" = "1" ]; then
+  echo "fork kept running at $RPC (Handout $HANDOUT); Ctrl-C to stop"
+  wait $ANVIL
+fi
