@@ -1,0 +1,230 @@
+@import '@fontsource-variable/bricolage-grotesque/index.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/ibm-plex-mono/600.css';
+@import 'tailwindcss';
+
+@theme {
+  --font-display: 'Bricolage Grotesque Variable', 'Iowan Old Style', Georgia, serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --color-paper: #e9e1cd;
+  --color-slip: #f6f0e0;
+  --color-sunk: #e0d6bc;
+  --color-ink: #1d1a15;
+  --color-soft: #5a5346;
+  --color-rule: #c9bd9c;
+  --color-stamp: #b8321c;
+  --ease-settle: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-display);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    position: relative;
+    min-height: 100dvh;
+  }
+  /* static paper grain over the flat ground */
+  body::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+    opacity: 0.07;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-stamp);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-ink);
+    color: var(--color-slip);
+  }
+}
+
+@layer components {
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .slip {
+    background: var(--color-slip);
+    box-shadow: inset 0 0 0 1px var(--color-rule);
+    border-radius: 4px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 4px;
+    background: var(--color-ink);
+    color: var(--color-slip);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    transition: background-color 120ms ease-out, transform 120ms ease-out;
+  }
+  .btn:hover:not(:disabled) {
+    background: #000;
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn-ghost {
+    background: transparent;
+    color: var(--color-ink);
+    box-shadow: inset 0 0 0 1.5px var(--color-ink);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--color-sunk);
+  }
+  .field {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 4px;
+    background: var(--color-slip);
+    box-shadow: inset 0 0 0 1px var(--color-rule);
+    color: var(--color-ink);
+    transition: box-shadow 120ms ease-out;
+  }
+  .field:hover {
+    box-shadow: inset 0 0 0 1px var(--color-soft);
+  }
+  .field:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--color-ink);
+  }
+  .field::placeholder {
+    color: var(--color-soft);
+    opacity: 0.7;
+  }
+  .label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .hint {
+    margin-top: 4px;
+    font-size: 14px;
+    color: var(--color-soft);
+  }
+
+  /* perforated ticket: main, then a stub; holes are cut with a mask at the perforation */
+  .ticket {
+    --stub: 13.5rem;
+    --hole: 9px;
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr var(--stub);
+    background: var(--color-slip);
+    box-shadow: inset 0 0 0 1px var(--color-rule);
+    border-radius: 4px;
+    -webkit-mask:
+      radial-gradient(circle var(--hole) at calc(100% - var(--stub)) 0, #0000 97%, #000),
+      radial-gradient(circle var(--hole) at calc(100% - var(--stub)) 100%, #0000 97%, #000);
+    -webkit-mask-composite: source-in;
+    mask:
+      radial-gradient(circle var(--hole) at calc(100% - var(--stub)) 0, #0000 97%, #000),
+      radial-gradient(circle var(--hole) at calc(100% - var(--stub)) 100%, #0000 97%, #000);
+    mask-composite: intersect;
+  }
+  .ticket-stub {
+    border-left: 2px dashed var(--color-rule);
+  }
+  @media (max-width: 640px) {
+    .ticket {
+      --stub-h: 6.5rem;
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr var(--stub-h);
+      -webkit-mask:
+        radial-gradient(circle var(--hole) at 0 calc(100% - var(--stub-h)), #0000 97%, #000),
+        radial-gradient(circle var(--hole) at 100% calc(100% - var(--stub-h)), #0000 97%, #000);
+      -webkit-mask-composite: source-in;
+      mask:
+        radial-gradient(circle var(--hole) at 0 calc(100% - var(--stub-h)), #0000 97%, #000),
+        radial-gradient(circle var(--hole) at 100% calc(100% - var(--stub-h)), #0000 97%, #000);
+      mask-composite: intersect;
+    }
+    .ticket-stub {
+      border-left: 0;
+      border-top: 2px dashed var(--color-rule);
+    }
+  }
+  a.ticket:hover {
+    background: #faf5e8;
+  }
+
+  .stamp {
+    display: inline-block;
+    padding: 2px 8px;
+    border: 2px solid currentColor;
+    border-radius: 3px;
+    outline: 1px solid currentColor;
+    outline-offset: 2px;
+    font-weight: 800;
+    font-size: 13px;
+    line-height: 1.3;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    transform: rotate(-4deg);
+    white-space: nowrap;
+  }
+  .stamp-red {
+    color: var(--color-stamp);
+  }
+  .stamp-ink {
+    color: var(--color-soft);
+  }
+  .tear {
+    border-bottom: 2px dashed var(--color-rule);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .settle {
+    animation: settle 360ms var(--ease-settle) both;
+    animation-delay: calc(var(--i, 0) * 40ms);
+  }
+  .press {
+    animation: press 220ms var(--ease-settle) both;
+  }
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes press {
+  from {
+    opacity: 0;
+    transform: rotate(-4deg) scale(1.2);
+  }
+}
+@keyframes ping {
+  75%,
+  100% {
+    opacity: 0;
+  }
+}

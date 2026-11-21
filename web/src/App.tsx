@@ -1,0 +1,106 @@
+import { useEffect } from 'react';
+import { client } from './chain.ts';
+import { CHAIN_ID, EXPLORER, HANDOUT, IS_BSC, AGENT_ID } from './config.ts';
+import { useLoad } from './hooks.ts';
+import { href, useRoute } from './route.ts';
+import { ErrorBox, ExplorerLink } from './ui.tsx';
+import { Board } from './pages/Board.tsx';
+import { DropPage } from './pages/Drop.tsx';
+import { Create } from './pages/Create.tsx';
+import { Mine } from './pages/Mine.tsx';
+
+function NetworkBadge() {
+  const { data, reload, error } = useLoad(() => client.getBlockNumber(), []);
+  useEffect(() => {
+    const t = setInterval(reload, 15000);
+    return () => clearInterval(t);
+  }, [reload]);
+  const name = IS_BSC ? 'BNB Smart Chain' : 'Local fork';
+  return (
+    <p className="num flex items-center gap-2 text-sm" title={`Chain id ${CHAIN_ID}`}>
+      <span className={`inline-block h-2 w-2 rounded-full ${error ? 'bg-stamp' : 'bg-ink'}`} aria-hidden="true" />
+      <span>{name}</span>
+      <span className="text-soft">{data !== undefined ? `block ${data.toLocaleString('en-US')}` : error ? 'offline' : '...'}</span>
+    </p>
+  );
+}
+
+function Header({ path }: { path: string }) {
+  const link = (to: string, label: string, match: (p: string) => boolean) => (
+    <a
+      href={href(to)}
+      aria-current={match(path) ? 'page' : undefined}
+      className={`rounded-[4px] px-3 py-2 font-semibold hover:bg-sunk aria-[current=page]:bg-ink aria-[current=page]:text-slip`}
+    >
+      {label}
+    </a>
+  );
+  return (
+    <header className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 pt-5 md:px-8">
+      <a href={href('/')} className="flex items-baseline gap-2 text-2xl font-extrabold tracking-[-0.04em] no-underline">
+        Handout
+        <span className="num text-xs font-medium tracking-normal text-soft">1 per human</span>
+      </a>
+      <nav aria-label="Main" className="order-3 flex w-full gap-1 md:order-none md:w-auto">
+        {link('/', 'Board', (p) => p === '/' || p.startsWith('/drop'))}
+        {link('/create', 'Fund a drop', (p) => p === '/create')}
+        {link('/mine', 'My drops', (p) => p === '/mine')}
+      </nav>
+      <NetworkBadge />
+    </header>
+  );
+}
+
+function Trust() {
+  return (
+    <footer className="mx-auto mt-24 w-full max-w-[1200px] px-5 pb-12 md:px-8">
+      <div className="slip grid gap-6 p-6 md:grid-cols-[1.4fr_1fr]">
+        <div>
+          <p className="text-xl font-semibold tracking-tight">No owner. No admin. No fee.</p>
+          <p className="mt-2 max-w-prose text-soft">
+            The contract has no privileged key. Only a drop's creator can touch its unclaimed rest, and only after the deadline, by calling reclaim.
+          </p>
+        </div>
+        <dl className="space-y-2 text-sm">
+          <div className="flex justify-between gap-4">
+            <dt className="text-soft">Handout contract</dt>
+            <dd>{HANDOUT ? <ExplorerLink kind="address" value={HANDOUT} /> : <span className="num">not configured</span>}</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-soft">Agent ID contract</dt>
+            <dd>
+              <ExplorerLink kind="address" value={AGENT_ID} />
+            </dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-soft">Source</dt>
+            <dd>{IS_BSC ? <a className="num text-sm underline" href={`${EXPLORER}/address/${HANDOUT}#code`} target="_blank" rel="noopener noreferrer">BscScan code</a> : <span className="num">local fork</span>}</dd>
+          </div>
+        </dl>
+      </div>
+    </footer>
+  );
+}
+
+export function App() {
+  const { path, params } = useRoute();
+  const addr = params.get('a') ?? '';
+  let page;
+  if (!HANDOUT) page = <div className="mx-auto max-w-[1200px] px-5 py-16 md:px-8"><ErrorBox message="No Handout contract is configured for this build." /></div>;
+  else if (path.startsWith('/drop/')) page = <DropPage id={Number(path.slice(6))} addr={addr} />;
+  else if (path === '/create') page = <Create />;
+  else if (path === '/mine') page = <Mine />;
+  else page = <Board addr={addr} />;
+  return (
+    <>
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-[60] focus:m-2 focus:bg-ink focus:p-2 focus:text-slip">
+        Skip to content
+      </a>
+      <Header path={path} />
+      <main id="main" className="mx-auto w-full max-w-[1200px] px-5 md:px-8">
+        {page}
+      </main>
+      <Trust />
+    </>
+  );
+}
