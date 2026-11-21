@@ -19,7 +19,7 @@ contract HandoutForkTest is Test {
     address farmer = makeAddr("farmer-without-agent-id");
 
     function setUp() public {
-        vm.createSelectFork(vm.envOr("BSC_RPC_URL", string("https://bsc-rpc.publicnode.com")));
+        vm.createSelectFork(vm.envOr("BSC_RPC_URL", string("https://bsc-mainnet.public.blastapi.io")));
         handout = new Handout(AGENT_ID);
         vm.deal(creator, 10 ether);
         deal(address(USDT), creator, 1_000 ether);
