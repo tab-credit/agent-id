@@ -34,11 +34,12 @@ const STATUS_TEXT = {
 
 function config() {
   const here = dirname(fileURLToPath(import.meta.url));
-  const file = join(here, "..", "deployments", "bsc.json");
-  const dep = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  // handout.json ships next to this script once deployed; the repo copy lives in deployments/.
+  const file = [join(here, "handout.json"), join(here, "..", "..", "..", "deployments", "bsc.json")].find(existsSync);
+  const dep = file ? JSON.parse(readFileSync(file, "utf8")) : {};
   const handout = process.env.HANDOUT_ADDRESS || dep.handout;
   const rpc = process.env.HANDOUT_RPC || dep.rpc || "https://bsc-dataseed.bnbchain.org";
-  if (!handout) fail("No Handout address: set HANDOUT_ADDRESS or deploy (writes deployments/bsc.json).");
+  if (!handout) fail("No Handout address: set HANDOUT_ADDRESS, or deploy (writes scripts/handout.json and deployments/bsc.json).");
   return { handout: handout.toLowerCase(), rpc, chainId: dep.chainId || 56 };
 }
 

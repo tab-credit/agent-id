@@ -53,11 +53,11 @@ cast send --rpc-url $RPC --unlocked --from $CREATOR $HANDOUT 'createDrop(address
 [ "$(cast call --rpc-url $RPC $HANDOUT 'dropCount()(uint256)')" = "3" ] && ok "3 drops funded"
 
 step "agent lists drops for holder A (CLI)"
-node cli/handout.mjs drops --for $HOLDER_A
+node skill/handout/scripts/handout.mjs drops --for $HOLDER_A
 
 step "agent builds the claim for drop #1 (CLI)"
-node cli/handout.mjs claim 1 --from $HOLDER_A
-INPUT=$(node cli/handout.mjs claim 1 --from $HOLDER_A --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).inputData))")
+node skill/handout/scripts/handout.mjs claim 1 --from $HOLDER_A
+INPUT=$(node skill/handout/scripts/handout.mjs claim 1 --from $HOLDER_A --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).inputData))")
 echo "inputData: $INPUT"
 
 step "holder A sends exactly that calldata (what baw contract-call execute broadcasts)"
@@ -71,16 +71,16 @@ DELTA=$(node -e "console.log((BigInt('$AFTER')-BigInt('$BEFORE')).toString())")
 [ "$DELTA" = "1000000000000000000" ] && ok "holder A received exactly 1 USDT (balance $BEFORE -> $AFTER)" || die "USDT delta $DELTA"
 
 step "same Agent ID tries again"
-node cli/handout.mjs claim 1 --from $HOLDER_A && die "CLI offered a second claim" || ok "CLI refuses (exit 2)"
+node skill/handout/scripts/handout.mjs claim 1 --from $HOLDER_A && die "CLI offered a second claim" || ok "CLI refuses (exit 2)"
 cast send --rpc-url $RPC --unlocked --from $HOLDER_A $HANDOUT $INPUT >/dev/null 2>&1 && die "second claim went through" || ok "contract reverts the second claim"
 
 step "wallet without Agent ID"
 unlock $FARMER
-node cli/handout.mjs status 1 --for $FARMER
+node skill/handout/scripts/handout.mjs status 1 --for $FARMER
 cast send --rpc-url $RPC --unlocked --from $FARMER $HANDOUT $INPUT >/dev/null 2>&1 && die "farmer claimed" || ok "contract reverts NoAgentId"
 
 step "handle-addressed drop #2"
-node cli/handout.mjs status 2 --for $HOLDER_A
+node skill/handout/scripts/handout.mjs status 2 --for $HOLDER_A
 cast send --rpc-url $RPC --unlocked --from $HOLDER_A $HANDOUT 'claim(uint256)' 2 >/dev/null 2>&1 && die "unlisted handle claimed" || ok "unlisted handle reverts NotListed"
 unlock $HOLDER_B
 B0=$(cast balance --rpc-url $RPC $HOLDER_B)
@@ -92,8 +92,8 @@ step "holder B also takes the native drop #0"
 cast send --rpc-url $RPC --unlocked --from $HOLDER_B $HANDOUT 'claim(uint256)' 0 >/dev/null && ok "claimed"
 
 step "feed and stats (CLI)"
-node cli/handout.mjs feed
-node cli/handout.mjs stats
+node skill/handout/scripts/handout.mjs feed
+node skill/handout/scripts/handout.mjs stats
 [ "$(cast call --rpc-url $RPC $HANDOUT 'uniqueHumans()(uint256)')" = "2" ] && ok "uniqueHumans = 2 after 3 claims by 2 people"
 
 step "deadline passes; creator reclaims the rest"
