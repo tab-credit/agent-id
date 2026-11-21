@@ -4,7 +4,7 @@ Setup: two windows side by side. Left, the Handout web app on the board. Right, 
 
 | Time | On screen | Voice |
 |---|---|---|
-| 0:00 | Board: live drops as ticket stubs, counters for drops, claims, unique humans | "Every airdrop has the same problem. One farmer with five hundred wallets takes five hundred shares." |
+| 0:00 | Board: live drops as paper tickets, counters for drops, claims, unique humans | "Every airdrop has the same problem. One farmer with five hundred wallets takes five hundred shares." |
 | 0:08 | Zoom on the "1 per human" stamp on a drop | "Handout fixes that with Agent ID. Every Binance user gets one, it cannot be transferred, and our contract lets each one claim a drop once." |
 | 0:18 | Create page: token USDT, 1 per claim, 50 claims, 14 days, title. Summary line: "You lock 50 USDT. 50 different Agent ID holders can each claim 1 USDT." | "A project funds a drop in one transaction. The approval is exact, never unlimited." |
 | 0:30 | Wallet confirms, drop appears on the board | "It is live. No snapshot, no Merkle list, no sybil scoring service." |
