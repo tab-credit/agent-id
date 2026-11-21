@@ -6,6 +6,7 @@ pragma solidity 0.8.28;
 interface IAgentID {
     function balanceOf(address owner) external view returns (uint256);
     function handleOf(address owner) external view returns (string memory);
+    function ownerOfHandle(string calldata handle) external view returns (address);
 }
 
 interface IERC20 {
@@ -57,6 +58,7 @@ contract Handout {
     /// keccak256(handle) => has claimed any drop
     mapping(bytes32 => bool) public served;
     uint256 public uniqueHumans;
+    uint256 private _lock = 1;
 
     enum Status {
         Claimable,
@@ -90,6 +92,15 @@ contract Handout {
     error NotCreator();
     error NotYet();
     error NotClaimable(Status status);
+    error UnknownHandle(string handle);
+    error Reentrant();
+
+    modifier nonReentrant() {
+        if (_lock != 1) revert Reentrant();
+        _lock = 2;
+        _;
+        _lock = 1;
+    }
 
     constructor(IAgentID agentId_) {
         agentId = agentId_;
@@ -98,7 +109,8 @@ contract Handout {
     /// @notice Fund a drop. Send BNB as msg.value for a native drop, or approve exactly
     /// amountPerClaim * maxClaims of the token first.
     /// @param handles Empty for a drop open to every Agent ID holder. Otherwise only these handles
-    /// (without ".ai") can claim, and maxClaims must equal handles.length.
+    /// (without ".ai") can claim, and maxClaims must equal handles.length. Each must already be a
+    /// registered Agent ID, so a typo or an unclaimed name can never lock a share.
     function createDrop(
         address token,
         uint128 amountPerClaim,
@@ -106,7 +118,7 @@ contract Handout {
         uint64 deadline,
         string calldata title,
         string[] calldata handles
-    ) external payable returns (uint256 dropId) {
+    ) external payable nonReentrant returns (uint256 dropId) {
         if (
             amountPerClaim == 0 || maxClaims == 0 || deadline <= block.timestamp
                 || deadline > block.timestamp + MAX_DURATION || bytes(title).length > MAX_TITLE_BYTES
@@ -116,6 +128,7 @@ contract Handout {
         dropId = _drops.length;
         if (dropId > type(uint32).max) revert BadParams();
         for (uint256 i; i < handles.length; ++i) {
+            if (agentId.ownerOfHandle(handles[i]) == address(0)) revert UnknownHandle(handles[i]);
             bytes32 h = keccak256(bytes(handles[i]));
             if (listed[dropId][h]) revert DuplicateHandle();
             listed[dropId][h] = true;
@@ -149,7 +162,7 @@ contract Handout {
     }
 
     /// @notice Claim one share of a drop. The caller must hold an Agent ID; each handle claims once.
-    function claim(uint256 dropId) external {
+    function claim(uint256 dropId) external nonReentrant {
         Status s = statusOf(dropId, msg.sender);
         if (s != Status.Claimable) revert NotClaimable(s);
 
@@ -172,7 +185,7 @@ contract Handout {
     }
 
     /// @notice Creator takes back the unclaimed remainder once the deadline has passed.
-    function reclaim(uint256 dropId) external {
+    function reclaim(uint256 dropId) external nonReentrant {
         if (dropId >= _drops.length) revert NotClaimable(Status.NoDrop);
         Drop storage d = _drops[dropId];
         if (msg.sender != d.creator) revert NotCreator();

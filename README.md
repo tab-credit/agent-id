@@ -6,7 +6,7 @@ Handout is a BNB Chain contract that holds token drops funded by projects. Any A
 
 - Ownerless, immutable contract: no admin, no pause, no fee, no upgrade.
 - Works with native BNB and any standard BEP-20 (USDT, USDC, a project's own token).
-- Drops are open to every Agent ID holder, or addressed to a list of `.ai` handles. Pay `alice.ai` and `bob.ai` without ever asking for their addresses.
+- Drops are open to every Agent ID holder, or addressed to a list of registered `.ai` handles (checked with `ownerOfHandle` at creation). Pay `alice.ai` and `bob.ai` without ever asking for their addresses.
 - Ships as an Agentic Wallet skill, so any agent running the `binance-agentic-wallet` skill can find and claim drops with a preview and the user's confirmation.
 
 ## How Agent ID drives every step
@@ -70,8 +70,8 @@ The creator alone can call `reclaim(id)` after the deadline to take back that dr
 
 | Check | Command | Result |
 |---|---|---|
-| Fork tests against the live Agent ID contract | `cd contracts && forge test` | 10/10 pass ([evidence/01-fork-tests.md](evidence/01-fork-tests.md)) |
-| Tests that can fail | double-claim guard and Agent ID gate each removed | each mutant turns a test red ([evidence/01-fork-tests.md](evidence/01-fork-tests.md)) |
+| Fork tests against the live Agent ID contract | `cd contracts && forge test` | 11/11 pass ([evidence/01-fork-tests.md](evidence/01-fork-tests.md)) |
+| Tests that can fail | double-claim guard, Agent ID gate and registered-handle check each removed | each mutant turns a test red ([evidence/01-fork-tests.md](evidence/01-fork-tests.md)) |
 | Full flow on a BSC mainnet fork | `./scripts/e2e-fork.sh` | deploy, 3 drops, real holders claim with the CLI's calldata, repeat and no-Agent-ID claims revert, reclaim returns the rest ([evidence/02-e2e-fork.md](evidence/02-e2e-fork.md)) |
 
 ## Repo

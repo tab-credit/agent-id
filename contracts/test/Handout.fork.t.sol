@@ -164,16 +164,31 @@ contract HandoutForkTest is Test {
         handout.createDrop{value: 1}(address(0), 1, 2, dl, "", none);
 
         string[] memory dup = new string[](2);
-        dup[0] = "alice";
-        dup[1] = "alice";
+        dup[0] = AGENT_ID.handleOf(HOLDER_A);
+        dup[1] = AGENT_ID.handleOf(HOLDER_A);
         vm.expectRevert(Handout.DuplicateHandle.selector);
         handout.createDrop{value: 2}(address(0), 1, 2, dl, "", dup);
 
         string[] memory one = new string[](1);
-        one[0] = "alice";
+        one[0] = AGENT_ID.handleOf(HOLDER_A);
         vm.expectRevert(Handout.BadParams.selector);
         handout.createDrop{value: 2}(address(0), 1, 2, dl, "", one);
         vm.stopPrank();
+    }
+
+    function test_rejectsUnregisteredOrMistypedHandles() public {
+        uint64 dl = uint64(block.timestamp + 1 days);
+        string[] memory typo = new string[](1);
+        typo[0] = string.concat(AGENT_ID.handleOf(HOLDER_A), ".ai");
+        vm.prank(creator);
+        vm.expectRevert(abi.encodeWithSelector(Handout.UnknownHandle.selector, typo[0]));
+        handout.createDrop{value: 1}(address(0), 1, 1, dl, "", typo);
+
+        string[] memory ghost = new string[](1);
+        ghost[0] = "zz9handoutunclaimed";
+        vm.prank(creator);
+        vm.expectRevert(abi.encodeWithSelector(Handout.UnknownHandle.selector, ghost[0]));
+        handout.createDrop{value: 1}(address(0), 1, 1, dl, "", ghost);
     }
 
     function test_rejectsFeeOnTransferToken() public {
