@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# End-to-end on a local fork of BNB Chain mainnet, against the live Agent ID contract and the real BSC USDT.
+# Deploys Rung, a backer funds the pool, real Agent ID holders borrow and repay with the exact calldata the
+# CLI hands to \`baw contract-call\`, a loan goes unpaid and is written off, and every post-condition is
+# checked. Exits non-zero on any miss. KEEP=1 skips the time warp and leaves the seeded fork running.
+set -euo pipefail
+export FOUNDRY_DISABLE_NIGHTLY_WARNING=1
+cd "$(dirname "$0")/.."
+ROOT=$(pwd)
+FORK_URL=${BSC_RPC_URL:-https://bsc-mainnet.public.blastapi.io}
+PORT=${PORT:-8547}
+RPC=http://127.0.0.1:$PORT
+# anvil's built-in dev accounts (public test keys, fork-only)
+DEPLOYER_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
+BACKER=0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+KEEPER=0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+AGENT_ID=0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F
+USDT=0x55d398326f99059fF775485246999027B3197955
+USDT_WHALE=${USDT_WHALE:-0xF977814e90dA44bFA03b6295A0616a897441aceC}
+HOLDER_A=0xDf9fADB31CbBb4674811daEBd49A7d920D37fE8D
+HOLDER_B=0xe3b273b4f2fAb5990E20a045B7e3608C2174FE24
+FARMER=0x000000000000000000000000000000000000bEEF
+CLI="node skill/rung/scripts/rung.mjs"
+
+anvil --fork-url "$FORK_URL" --chain-id 31337 --port $PORT --silent &
+ANVIL=$!
+trap 'kill $ANVIL 2>/dev/null || true' EXIT
+for _ in $(seq 1 60); do cast block-number --rpc-url $RPC >/dev/null 2>&1 && break; sleep 0.5; done
+echo "fork head: $(cast block-number --rpc-url $RPC) (forked from BNB Chain mainnet via $FORK_URL)"
+
+step() { echo; echo "== $*"; }
+die() { echo "FAIL: $*"; exit 1; }
+# check <actual> <expected> <message>: a failed check stops the script (a bare [ ] && ok would not under set -e)
+check() { if [ "$1" = "$2" ]; then echo "PASS: $3"; else die "$3 (got $1, expected $2)"; fi; }
+# whole USDT to 18-decimal wei as a string: bash arithmetic is 64-bit and wraps at 9.2 USDT
+w() { echo "${1}000000000000000000"; }
+unlock() { cast rpc --rpc-url $RPC anvil_impersonateAccount "$1" >/dev/null; cast rpc --rpc-url $RPC anvil_setBalance "$1" 0x8AC7230489E80000 >/dev/null; }
+usdt() { cast call --rpc-url $RPC $USDT 'balanceOf(address)(uint256)' "$1" | awk '{print $1}'; }
+rung() { cast call --rpc-url $RPC $RUNG "$@" | awk '{print $1}'; }
+delta() { node -e "console.log((BigInt('$2')-BigInt('$1')).toString())"; }
+jget() { node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(process.argv[1].split('.').reduce((o,k)=>o[k],JSON.parse(s))))" "$1"; }
+send() { cast send --rpc-url $RPC --unlocked --from "$@" >/dev/null; }
+# the CLI must refuse with exit 2 and say why
+refused() { local rc=0; "$@" || rc=$?; check "$rc" 2 "CLI refuses ($*)"; }
+# the chain must revert
+reverts() { if send "$@" >/dev/null 2>&1; then die "tx went through: $*"; else echo "PASS: contract reverts"; fi; }
+
+step "deploy Rung"
+(cd contracts && forge script script/Deploy.s.sol --rpc-url $RPC --private-key $DEPLOYER_KEY --broadcast >/dev/null)
+RUNG=$(node -e "console.log(require('$ROOT/deployments/31337.json').rung)")
+echo "Rung: $RUNG"
+check "$(cast call --rpc-url $RPC $RUNG 'agentId()(address)')" "$AGENT_ID" "points at live Agent ID $AGENT_ID"
+check "$(cast call --rpc-url $RPC $RUNG 'usdt()(address)')" "$USDT" "lends real BSC USDT $USDT"
+export RUNG_ADDRESS=$RUNG RUNG_RPC=$RPC
+
+step "backer funds the pool with 300 USDT (exact approval)"
+unlock $USDT_WHALE; unlock $BACKER
+send $USDT_WHALE $USDT 'transfer(address,uint256)' $BACKER $(w 300)
+send $BACKER $USDT 'approve(address,uint256)' $RUNG $(w 300)
+send $BACKER $RUNG 'fund(uint256)' $(w 300)
+check "$(rung 'nav()(uint256)')" 300000000000000000000 "pool NAV is 300 USDT"
+check "$(rung 'shares(address)(uint256)' $BACKER)" 300000000000000000000 "backer holds 300e18 shares (first deposit 1:1)"
+check "$(usdt $RUNG)" 300000000000000000000 "the contract holds 300 USDT"
+$CLI pool
+
+step "holder A asks for credit (CLI)"
+$CLI status --for $HOLDER_A
+$CLI borrow 1 --from $HOLDER_A
+INPUT=$($CLI borrow 1 --from $HOLDER_A --json | jget inputData)
+echo "inputData: $INPUT"
+
+step "holder A sends exactly that calldata (what baw contract-call execute broadcasts)"
+unlock $HOLDER_A
+A0=$(usdt $HOLDER_A)
+send $HOLDER_A $RUNG $INPUT
+check "$(delta $A0 $(usdt $HOLDER_A))" 1000000000000000000 "holder A received exactly 1 USDT"
+check "$(rung 'statusOf(address)(uint8)' $HOLDER_A)" 1 "status HasLoan"
+$CLI status --for $HOLDER_A
+
+step "second borrow while the first is open"
+refused $CLI borrow 1 --from $HOLDER_A
+reverts $HOLDER_A $RUNG $INPUT
+
+step "holder A repays on time: exact approve, then repay (CLI prints both)"
+$CLI repay --from $HOLDER_A
+REPAY=$($CLI repay --from $HOLDER_A --json)
+APPROVE_TO=$(echo "$REPAY" | jget steps.0.to); APPROVE_DATA=$(echo "$REPAY" | jget steps.0.inputData)
+REPAY_TO=$(echo "$REPAY" | jget steps.1.to); REPAY_DATA=$(echo "$REPAY" | jget steps.1.inputData)
+check "$APPROVE_TO" "$(echo $USDT | tr A-F a-f)" "step 1 targets the USDT contract"
+check "$REPAY_TO" "$(echo $RUNG | tr A-F a-f)" "step 2 targets Rung"
+send $HOLDER_A $APPROVE_TO $APPROVE_DATA
+check "$(cast call --rpc-url $RPC $USDT 'allowance(address,address)(uint256)' $HOLDER_A $RUNG | awk '{print $1}')" 1000000000000000000 "approval is exactly 1 USDT, not unlimited"
+send $HOLDER_A $REPAY_TO $REPAY_DATA
+check "$(usdt $HOLDER_A)" "$A0" "holder A is back to $A0 USDT: the loan cost nothing"
+check "$(cast call --rpc-url $RPC $USDT 'allowance(address,address)(uint256)' $HOLDER_A $RUNG | awk '{print $1}')" 0 "allowance spent to 0"
+check "$(rung 'lineOf(address)(uint256)' $HOLDER_A)" 2000000000000000000 "line doubled to 2 USDT"
+check "$(rung 'nav()(uint256)')" 300000000000000000000 "pool NAV still 300 USDT"
+$CLI status --for $HOLDER_A
+
+step "holder A borrows the 2 USDT rung"
+$CLI borrow 2 --from $HOLDER_A
+INPUT2=$($CLI borrow 2 --from $HOLDER_A --json | jget inputData)
+A2=$(usdt $HOLDER_A)
+send $HOLDER_A $RUNG $INPUT2
+check "$(delta $A2 $(usdt $HOLDER_A))" 2000000000000000000 "holder A received exactly 2 USDT"
+
+step "holder B asks for more than the first line, then borrows 1 USDT"
+unlock $HOLDER_B
+refused $CLI borrow 3 --from $HOLDER_B
+INPUTB=$($CLI borrow 1 --from $HOLDER_B --json | jget inputData)
+B0=$(usdt $HOLDER_B)
+send $HOLDER_B $RUNG $INPUTB
+check "$(delta $B0 $(usdt $HOLDER_B))" 1000000000000000000 "holder B received exactly 1 USDT"
+
+step "wallet without Agent ID"
+unlock $FARMER
+$CLI status --for $FARMER
+refused $CLI borrow 1 --from $FARMER
+reverts $FARMER $RUNG $INPUT
+check "$(rung 'statusOf(address)(uint8)' $FARMER)" 4 "status NoAgentId"
+
+step "feed and pool (CLI)"
+$CLI feed
+$CLI pool
+check "$(rung 'nav()(uint256)')" 300000000000000000000 "pool NAV 300 USDT with 3 out in loans"
+
+if [ "${KEEP:-0}" = "1" ]; then
+  echo; echo "E2E PASS (time warp skipped so loans stay open)"
+  echo "RUNG_ADDRESS=$RUNG"
+  echo "fork kept running at $RPC (Rung $RUNG)"
+  echo "  holder A $HOLDER_A: line 2 USDT, open loan 2 USDT"
+  echo "  holder B $HOLDER_B: open loan 1 USDT"
+  echo "  no Agent ID $FARMER; backer $BACKER holds 300e18 shares; Ctrl-C to stop"
+  wait $ANVIL
+fi
+
+step "72 hours pass; holder B does not repay; anyone writes the loan off"
+cast rpc --rpc-url $RPC evm_increaseTime $((72 * 3600 + 1)) >/dev/null && cast rpc --rpc-url $RPC evm_mine >/dev/null
+check "$(rung 'statusOf(address)(uint8)' $HOLDER_B)" 2 "B is Overdue"
+check "$(rung 'statusOf(address)(uint8)' $HOLDER_A)" 2 "A's open loan is Overdue too"
+unlock $KEEPER
+send $KEEPER $RUNG 'writeOff(address)' $HOLDER_B
+check "$(rung 'statusOf(address)(uint8)' $HOLDER_B)" 3 "B is Frozen"
+check "$(rung 'nav()(uint256)')" 299000000000000000000 "pool NAV fell to 299 USDT: the unpaid dollar is out of the books"
+$CLI status --for $HOLDER_B
+refused $CLI borrow 1 --from $HOLDER_B
+reverts $HOLDER_B $RUNG $INPUTB
+reverts $KEEPER $RUNG 'writeOff(address)' $HOLDER_B
+
+step "final state (CLI)"
+$CLI feed
+$CLI pool
+POOL=$($CLI pool --json)
+check "$(echo "$POOL" | jget borrowers)" 2 "2 Agent ID borrowers"
+check "$(echo "$POOL" | jget frozenCount)" 1 "1 frozen Agent ID"
+check "$(echo "$POOL" | jget repaidOnTime)" 1 "1 loan repaid on time"
+check "$(echo "$POOL" | jget loans)" 3 "3 loans made"
+check "$(echo "$POOL" | jget nav)" 299 "CLI reads NAV 299 USDT"
+
+echo; echo "E2E PASS"
