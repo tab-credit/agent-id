@@ -9,9 +9,8 @@ export const CHAIN_ID = Number(import.meta.env.VITE_CHAIN_ID || 56);
 const dep = Object.values(files).find((d) => d.chainId === CHAIN_ID);
 
 export const RUNG = (import.meta.env.VITE_RUNG_ADDRESS || dep?.rung) as `0x${string}` | undefined;
-export const EXAMPLE_BORROWER = (import.meta.env.VITE_EXAMPLE_BORROWER ||
-  dep?.exampleBorrower ||
-  '0xDf9fADB31CbBb4674811daEBd49A7d920D37fE8D') as `0x${string}`;
+// Only the team's own Agent ID wallet may be the example: showing a stranger's line is a wallet lookup.
+export const EXAMPLE_BORROWER = (import.meta.env.VITE_EXAMPLE_BORROWER || dep?.exampleBorrower || '') as `0x${string}` | '';
 export const RPC_URL: string =
   import.meta.env.VITE_RPC_URL || (CHAIN_ID === 56 ? 'https://bsc-dataseed.bnbchain.org' : dep?.rpc || 'http://127.0.0.1:8547');
 
