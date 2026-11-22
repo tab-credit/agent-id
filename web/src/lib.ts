@@ -1,66 +1,59 @@
-import { encodeFunctionData, formatUnits, isAddress, parseUnits } from 'viem';
-import { handoutAbi } from './abi.ts';
+import { formatUnits, isAddress, parseUnits } from 'viem';
 
-export const STATUS = ['Claimable', 'NoDrop', 'Expired', 'Reclaimed', 'Exhausted', 'NoAgentId', 'NotListed', 'AlreadyClaimed'] as const;
+// Mirrors Rung.Status order in contracts/src/Rung.sol.
+export const STATUS = ['CanBorrow', 'HasLoan', 'Overdue', 'Frozen', 'NoAgentId', 'PoolEmpty'] as const;
 export type StatusName = (typeof STATUS)[number];
 
 export const STATUS_LABEL: Record<StatusName, string> = {
-  Claimable: 'Claimable',
-  NoDrop: 'No such drop',
-  Expired: 'Expired',
-  Reclaimed: 'Closed',
-  Exhausted: 'Exhausted',
+  CanBorrow: 'Can borrow',
+  HasLoan: 'Loan open',
+  Overdue: 'Overdue',
+  Frozen: 'Frozen',
   NoAgentId: 'No Agent ID',
-  NotListed: 'Not listed',
-  AlreadyClaimed: 'Already claimed',
+  PoolEmpty: 'Pool empty',
 };
 
 export const STATUS_TEXT: Record<StatusName, string> = {
-  Claimable: 'Your Agent ID can claim this drop.',
-  NoDrop: 'There is no drop with this number.',
-  Expired: 'The deadline has passed.',
-  Reclaimed: 'The creator took back the unclaimed rest.',
-  Exhausted: 'Every share has been claimed.',
-  NoAgentId: 'This address holds no Agent ID. Get one in the Binance App under Wallet, then Agent ID.',
-  NotListed: 'This drop is addressed to specific handles and yours is not one of them.',
-  AlreadyClaimed: 'Your Agent ID already claimed this drop. One share per person.',
+  CanBorrow: 'This Agent ID can borrow now. Repay on time and the line doubles.',
+  HasLoan: 'A loan is open on this Agent ID. Repay it before the deadline.',
+  Overdue: 'The loan is past its deadline. Repay now to clear the debt; the Agent ID is frozen either way.',
+  Frozen: 'This Agent ID is frozen for good. A late repayment freezes the handle permanently.',
+  NoAgentId: 'This address holds no Agent ID. Claim one in the Binance App under Wallet, then Agent ID.',
+  PoolEmpty: 'The pool has no USDT on hand. Back the pool to reopen lending.',
 };
 
-export type DropLike = { deadline: number; maxClaims: number; claimed: number; reclaimed: boolean };
-export type DropState = 'open' | 'exhausted' | 'expired' | 'closed';
+// Mirrors Rung.Activity order.
+export const KIND = ['Borrowed', 'RepaidOnTime', 'RepaidLate', 'WrittenOff'] as const;
+export type KindName = (typeof KIND)[number];
 
-/** Mirrors the contract's order in statusOf: reclaimed, then deadline, then exhausted. */
-export function dropState(d: DropLike, now: number): DropState {
-  if (d.reclaimed) return 'closed';
-  if (now > d.deadline) return 'expired';
-  if (d.claimed >= d.maxClaims) return 'exhausted';
-  return 'open';
-}
+export const KIND_LABEL: Record<KindName, string> = {
+  Borrowed: 'borrowed',
+  RepaidOnTime: 'repaid on time',
+  RepaidLate: 'repaid late',
+  WrittenOff: 'written off',
+};
+
+export const LINE_CAP = 4n * 10n ** 18n;
+export const nextLine = (line: bigint) => (line * 2n > LINE_CAP ? LINE_CAP : line * 2n);
+
+export const LADDER = [
+  { line: '1', label: 'first line', note: 'every Agent ID starts here' },
+  { line: '2', label: 'second rung', note: 'one on-time repayment' },
+  { line: '4', label: 'top rung', note: 'two on-time repayments' },
+  { line: 'x', label: 'frozen', note: 'one late repayment ends it' },
+] as const;
 
 export const isAddr = (s: string): s is `0x${string}` => isAddress(s, { strict: false });
 export const shortAddr = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`;
 
-export const claimPrompt = (id: number) => `Use the handout skill to claim Handout drop #${id}`;
+/** USDT on BSC has 18 decimals; Rung uses 18-decimal wei everywhere. */
+export const fmtUsdt = (v: bigint) => {
+  const s = formatUnits(v, 18);
+  if (!s.includes('.')) return s;
+  return s.replace(/\.?0+$/, '') || '0';
+};
 
-export function claimCommand(o: { chainId: number; from: string; to: string; id: number }) {
-  const inputData = encodeFunctionData({ abi: handoutAbi, functionName: 'claim', args: [BigInt(o.id)] });
-  return `baw contract-call preview --binanceChainId ${o.chainId} --from ${o.from} --to ${o.to} --value 0 --inputData ${inputData} --json`;
-}
-
-/** Split pasted handles on whitespace, commas and semicolons; drop the .ai suffix; lowercase; report repeats. */
-export function parseHandles(text: string): { handles: string[]; duplicates: string[] } {
-  const seen = new Set<string>();
-  const duplicates: string[] = [];
-  for (const raw of text.split(/[\s,;]+/)) {
-    const h = raw.trim().toLowerCase().replace(/\.ai$/, '');
-    if (!h) continue;
-    if (seen.has(h)) duplicates.push(h);
-    else seen.add(h);
-  }
-  return { handles: [...seen], duplicates };
-}
-
-export const fmtAmount = (v: bigint, decimals: number) => formatUnits(v, decimals);
+export const fmtNum = (n: number | bigint) => Number(n).toLocaleString('en-US');
 
 /** Decimal string to base units, or undefined when it is not a positive number that fits the token's decimals. */
 export function parseAmount(s: string, decimals: number): bigint | undefined {
@@ -72,25 +65,15 @@ export function parseAmount(s: string, decimals: number): bigint | undefined {
   return v > 0n ? v : undefined;
 }
 
-/** End of the picked day in the browser's time zone, as unix seconds. */
-export function deadlineFromDate(date: string): number | undefined {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  if (!m) return undefined;
-  const t = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59).getTime();
-  return Number.isNaN(t) ? undefined : Math.floor(t / 1000);
-}
-
-export const fmtDate = (unix: number, withYear = false) =>
-  new Date(unix * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}) });
-
-export function timeLeft(deadline: number, now: number): string {
-  const s = deadline - now;
-  if (s <= 0) return 'ended';
+export function timeLeft(dueAt: number, now: number): string {
+  const s = dueAt - now;
+  if (s <= 0) return 'past due';
   const d = Math.floor(s / 86400);
-  if (d >= 1) return `${d}d left`;
-  const h = Math.floor(s / 3600);
-  if (h >= 1) return `${h}h left`;
-  return `${Math.max(1, Math.floor(s / 60))}m left`;
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (d >= 1) return `${d}d ${h}h left`;
+  if (h >= 1) return `${h}h ${m}m left`;
+  return `${Math.max(1, m)}m left`;
 }
 
 export function ago(time: number, now: number): string {
@@ -101,8 +84,12 @@ export function ago(time: number, now: number): string {
   return `${Math.floor(s / 86400)}d ago`;
 }
 
-export function dropSummary(o: { total: string; symbol: string; claims: number; per: string; until: string; named: boolean }) {
-  const holders = o.claims === 1 ? 'holder' : 'holders';
-  const who = o.named ? `${o.claims} named Agent ID ${holders} can each` : `${o.claims} different Agent ID ${holders} can each`;
-  return `You lock ${o.total} ${o.symbol}. ${who} claim ${o.per} ${o.symbol} until ${o.until}. Whatever is unclaimed returns to you after the deadline, only by calling reclaim.`;
-}
+/** The prompt a user hands to their agent so the rung skill runs the borrow flow. */
+export const borrowPrompt = (address: string) =>
+  `Use the rung skill to check my credit line and borrow USDT on BNB Chain for wallet ${address}`;
+
+export const repayPrompt = (address: string) =>
+  `Use the rung skill to repay my Rung loan on BNB Chain for wallet ${address}`;
+
+/** CLI commands from the rung skill, shown for users who run it by hand. */
+export const rungCommand = (cmd: string) => `node skill/rung/scripts/rung.mjs ${cmd}`;

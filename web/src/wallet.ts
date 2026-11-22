@@ -40,6 +40,15 @@ if (typeof window !== 'undefined' && window.ethereum) {
 
 export const connect = () => refresh(true);
 
+export async function disconnect() {
+  try {
+    await eth()?.request({ method: 'wallet_revokePermissions', params: [{ eth_accounts: {} }] });
+  } catch {
+    /* some wallets do not support revoke */
+  }
+  set({});
+}
+
 export function useWallet() {
   return useSyncExternalStore(
     (f) => {
@@ -53,7 +62,8 @@ export function useWallet() {
 export function walletClient() {
   const e = eth();
   if (!e) throw new Error('No browser wallet found. Install MetaMask or the Binance Web3 Wallet extension.');
-  return createWalletClient({ chain, transport: custom(e) });
+  if (!state.account) throw new Error('No wallet account selected.');
+  return createWalletClient({ account: state.account, chain, transport: custom(e) });
 }
 
 export async function ensureChain() {

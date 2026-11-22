@@ -6,13 +6,13 @@ Measured on live pages in the signed-in deepsurge profile. PNGs in refs/, tokens
 
 Screens: refs/sablier-1440.png, refs/sablier-390.png
 
-Product screen: the Airdrops tab strip (Claimable, Popular, Created, Search) above a two-column grid of airdrop cards, Create Airdrop button right. Measured: h1 Geist 24px, tracking -0.96px, leading 32px; data in Geist Mono 12px/16px. Steal: the tab strip with a "Claimable" default so the claimer lands on what they can act on, and mono for numbers. Primary action sits top right as a single filled button. Loading is skeletons that mirror the final card, which is what Handout should do. Not taking: near-black 10,10,10 ground and violet accent, shared by every competitor; chamfered tabs; the wallet-connect gate before any data shows (Handout reads public chain data with no connect).
+Product screen: the Airdrops tab strip (Claimable, Popular, Created, Search) above a two-column grid of airdrop cards, Create Airdrop button right. Measured: h1 Geist 24px, tracking -0.96px, leading 32px; data in Geist Mono 12px/16px. Steal: the tab strip with a "Claimable" default so the claimer lands on what they can act on, and mono for numbers. Primary action sits top right as a single filled button. Loading is skeletons that mirror the final card, which is what Rung should do. Not taking: near-black 10,10,10 ground and violet accent, shared by every competitor; chamfered tabs; the wallet-connect gate before any data shows (Rung reads public chain data with no connect).
 
 ## Galxe quest explore (direct: claim and rewards)
 
 Screens: refs/galxe-1440.png, refs/galxe-390.png
 
-Product screen: Explore with tabs All, Smart Ranking, Following, Watchlist, a 52px filter row (Show Filters, Search, Trending, Available to claim) and reward-type chips (OAT, NFT, Token Reward). Body 16px/24px, one custom face (Galxe-Lader), background rgb(11,12,15). Steal: the "Available to claim" toggle as a first-class filter, and chips that name the reward kind. Empty state reads "All items have been loaded :)" on a 640px blank canvas, which wastes the page: Handout empty states carry the next action. Not taking: login wall before eligibility is visible, purple 4f3cf0 CTA, 1px outline chips everywhere.
+Product screen: Explore with tabs All, Smart Ranking, Following, Watchlist, a 52px filter row (Show Filters, Search, Trending, Available to claim) and reward-type chips (OAT, NFT, Token Reward). Body 16px/24px, one custom face (Galxe-Lader), background rgb(11,12,15). Steal: the "Available to claim" toggle as a first-class filter, and chips that name the reward kind. Empty state reads "All items have been loaded :)" on a 640px blank canvas, which wastes the page: Rung empty states carry the next action. Not taking: login wall before eligibility is visible, purple 4f3cf0 CTA, 1px outline chips everywhere.
 
 ## Merkl rewards opportunities table (direct: claim distribution)
 
@@ -24,7 +24,7 @@ Product screen: hero line "More yield on what you hold" at 43.6px Aeonik Extende
 
 Screens: refs/fourmeme-1440.png, refs/fourmeme-390.png
 
-Product screen: BSC launch board, 3-column card grid with 178px tall skeleton cards while loading, a left icon rail 62px wide, Search Token bar 58px with lime Search button. Nunito 16px/24px, card radius 12px, black ground. Steal: the skeleton card that matches the loaded card exactly, one search field as the page's first control, and the rail of icons collapsing on mobile. Not taking: neon lime glow, chevron ornaments around the title, black ground, a grid of equal cards where the Agent ID status is invisible. Handout shows holder status as the first line of every card once an address is typed.
+Product screen: BSC launch board, 3-column card grid with 178px tall skeleton cards while loading, a left icon rail 62px wide, Search Token bar 58px with lime Search button. Nunito 16px/24px, card radius 12px, black ground. Steal: the skeleton card that matches the loaded card exactly, one search field as the page's first control, and the rail of icons collapsing on mobile. Not taking: neon lime glow, chevron ornaments around the title, black ground, a grid of equal cards where the Agent ID status is invisible. Rung shows holder status as the first line of every card once an address is typed.
 
 ## thirdweb Explore deployable contracts (direct: creator form entry)
 
@@ -42,13 +42,13 @@ Product screen: Alpha token page at 390px with a tag row (Exclusive TGE, BSC), p
 
 Screens: refs/passport-1440.png, refs/passport-390.png
 
-Product screen: a white card 450px wide, radius 24px, holding a wallet 0xn6J...354 in a mono face and a large serif numeral 64.0 labelled Unique Humanity Score. h1 Suisse 60px, tracking -1.2px, leading 60px; display serif PP Hatton for numerals only; body 18px with +0.36px tracking. Steal: the one serif numeral against a grotesque body, and the single card carrying a single verdict about a person. Not taking: the pale lavender halo behind the card, the big-metric template as the page hero, floating nav pill. Handout answers a yes/no per drop, so the verdict is a status word, not a score.
+Product screen: a white card 450px wide, radius 24px, holding a wallet 0xn6J...354 in a mono face and a large serif numeral 64.0 labelled Unique Humanity Score. h1 Suisse 60px, tracking -1.2px, leading 60px; display serif PP Hatton for numerals only; body 18px with +0.36px tracking. Steal: the one serif numeral against a grotesque body, and the single card carrying a single verdict about a person. Not taking: the pale lavender halo behind the card, the big-metric template as the page hero, floating nav pill. Rung answers a yes/no per drop, so the verdict is a status word, not a score.
 
 ## Flighty ticket and status timeline (premium: a term that returns, a pass with state)
 
 Screens: refs/flighty-1440.png, refs/flighty-390.png
 
-Product screen: flight notification stack, each notification a 52px tall white card with a coloured airline mark, one bold line ("Check In is now open") and one grey line of consequence. h1 65px 700 weight, tracking -1px, leading 78px; h2 56px/-0.28px. Steal: the two-line pattern of state in bold then what to do next in grey, which maps to Handout's status word then the instruction for the agent, and mode tabs (Preflight, At the airport, After landing) as a state progression. Not taking: the phone mockup hero, App Store badges, the sprinkling of drop shadows.
+Product screen: flight notification stack, each notification a 52px tall white card with a coloured airline mark, one bold line ("Check In is now open") and one grey line of consequence. h1 65px 700 weight, tracking -1px, leading 78px; h2 56px/-0.28px. Steal: the two-line pattern of state in bold then what to do next in grey, which maps to Rung's status word then the instruction for the agent, and mode tabs (Preflight, At the airport, After landing) as a state progression. Not taking: the phone mockup hero, App Store badges, the sprinkling of drop shadows.
 
 ## Our World in Data front page (premium: sourced numbers, paper-adjacent type)
 

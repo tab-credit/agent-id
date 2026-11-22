@@ -14,7 +14,6 @@
   --color-soft: #5a5346;
   --color-rule: #c9bd9c;
   --color-stamp: #b8321c;
-  --ease-settle: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 @layer base {
@@ -130,51 +129,6 @@
     color: var(--color-soft);
   }
 
-  /* perforated ticket: main, then a stub; holes are cut with a mask at the perforation */
-  .ticket {
-    --stub: 13.5rem;
-    --hole: 9px;
-    position: relative;
-    display: grid;
-    grid-template-columns: 1fr var(--stub);
-    background: var(--color-slip);
-    box-shadow: inset 0 0 0 1px var(--color-rule);
-    border-radius: 4px;
-    -webkit-mask:
-      radial-gradient(circle var(--hole) at calc(100% - var(--stub)) 0, #0000 97%, #000),
-      radial-gradient(circle var(--hole) at calc(100% - var(--stub)) 100%, #0000 97%, #000);
-    -webkit-mask-composite: source-in;
-    mask:
-      radial-gradient(circle var(--hole) at calc(100% - var(--stub)) 0, #0000 97%, #000),
-      radial-gradient(circle var(--hole) at calc(100% - var(--stub)) 100%, #0000 97%, #000);
-    mask-composite: intersect;
-  }
-  .ticket-stub {
-    border-left: 2px dashed var(--color-rule);
-  }
-  @media (max-width: 640px) {
-    .ticket {
-      --stub-h: 6.5rem;
-      grid-template-columns: 1fr;
-      grid-template-rows: 1fr var(--stub-h);
-      -webkit-mask:
-        radial-gradient(circle var(--hole) at 0 calc(100% - var(--stub-h)), #0000 97%, #000),
-        radial-gradient(circle var(--hole) at 100% calc(100% - var(--stub-h)), #0000 97%, #000);
-      -webkit-mask-composite: source-in;
-      mask:
-        radial-gradient(circle var(--hole) at 0 calc(100% - var(--stub-h)), #0000 97%, #000),
-        radial-gradient(circle var(--hole) at 100% calc(100% - var(--stub-h)), #0000 97%, #000);
-      mask-composite: intersect;
-    }
-    .ticket-stub {
-      border-left: 0;
-      border-top: 2px dashed var(--color-rule);
-    }
-  }
-  a.ticket:hover {
-    background: #faf5e8;
-  }
-
   .stamp {
     display: inline-block;
     padding: 2px 8px;
@@ -195,36 +149,5 @@
   }
   .stamp-ink {
     color: var(--color-soft);
-  }
-  .tear {
-    border-bottom: 2px dashed var(--color-rule);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .settle {
-    animation: settle 360ms var(--ease-settle) both;
-    animation-delay: calc(var(--i, 0) * 40ms);
-  }
-  .press {
-    animation: press 220ms var(--ease-settle) both;
-  }
-}
-@keyframes settle {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-@keyframes press {
-  from {
-    opacity: 0;
-    transform: rotate(-4deg) scale(1.2);
-  }
-}
-@keyframes ping {
-  75%,
-  100% {
-    opacity: 0;
   }
 }

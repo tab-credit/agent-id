@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
 import { client } from './chain.ts';
-import { CHAIN_ID, EXPLORER, HANDOUT, IS_BSC, AGENT_ID } from './config.ts';
+import { CHAIN_ID, EXPLORER, IS_BSC, AGENT_ID, RUNG } from './config.ts';
 import { useLoad } from './hooks.ts';
 import { href, useRoute } from './route.ts';
 import { ErrorBox, ExplorerLink } from './ui.tsx';
-import { Board } from './pages/Board.tsx';
-import { DropPage } from './pages/Drop.tsx';
-import { Create } from './pages/Create.tsx';
-import { Mine } from './pages/Mine.tsx';
+import { Home } from './pages/Home.tsx';
+import { Check } from './pages/Check.tsx';
+import { Feed } from './pages/Feed.tsx';
+import { Back } from './pages/Back.tsx';
 
 function NetworkBadge() {
   const { data, reload, error } = useLoad(() => client.getBlockNumber(), []);
@@ -38,13 +38,13 @@ function Header({ path }: { path: string }) {
   return (
     <header className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 pt-5 md:px-8">
       <a href={href('/')} className="flex items-baseline gap-2 text-2xl font-extrabold tracking-[-0.04em] no-underline">
-        Handout
-        <span className="num text-xs font-medium tracking-normal text-soft">1 per human</span>
+        Rung
+        <span className="num text-xs font-medium tracking-normal text-soft">credit ladder</span>
       </a>
       <nav aria-label="Main" className="order-3 flex w-full gap-1 md:order-none md:w-auto">
-        {link('/', 'Board', (p) => p === '/' || p.startsWith('/drop'))}
-        {link('/create', 'Fund a drop', (p) => p === '/create')}
-        {link('/mine', 'My drops', (p) => p === '/mine')}
+        {link('/', 'Pool', (p) => p === '/')}
+        {link('/feed', 'Activity', (p) => p === '/feed')}
+        {link('/back', 'Back the pool', (p) => p === '/back')}
       </nav>
       <NetworkBadge />
     </header>
@@ -58,13 +58,14 @@ function Trust() {
         <div>
           <p className="text-xl font-semibold tracking-tight">No owner. No admin. No fee.</p>
           <p className="mt-2 max-w-prose text-soft">
-            The contract has no privileged key. Only a drop's creator can touch its unclaimed rest, and only after the deadline, by calling reclaim.
+            The contract has no privileged key. A loan is a debt: repay on time and the line doubles, repay late and that
+            Agent ID is frozen forever. The feed shows handles only, resolved from the public Agent ID registry.
           </p>
         </div>
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between gap-4">
-            <dt className="text-soft">Handout contract</dt>
-            <dd>{HANDOUT ? <ExplorerLink kind="address" value={HANDOUT} /> : <span className="num">not configured</span>}</dd>
+            <dt className="text-soft">Rung contract</dt>
+            <dd>{RUNG ? <ExplorerLink kind="address" value={RUNG} /> : <span className="num">not configured</span>}</dd>
           </div>
           <div className="flex justify-between gap-4">
             <dt className="text-soft">Agent ID contract</dt>
@@ -74,7 +75,7 @@ function Trust() {
           </div>
           <div className="flex justify-between gap-4">
             <dt className="text-soft">Source</dt>
-            <dd>{IS_BSC ? <a className="num text-sm underline" href={`${EXPLORER}/address/${HANDOUT}#code`} target="_blank" rel="noopener noreferrer">BscScan code</a> : <span className="num">local fork</span>}</dd>
+            <dd>{IS_BSC && RUNG ? <a className="num text-sm underline" href={`${EXPLORER}/address/${RUNG}#code`} target="_blank" rel="noopener noreferrer">BscScan code</a> : <span className="num">local fork</span>}</dd>
           </div>
         </dl>
       </div>
@@ -86,11 +87,11 @@ export function App() {
   const { path, params } = useRoute();
   const addr = params.get('a') ?? '';
   let page;
-  if (!HANDOUT) page = <div className="mx-auto max-w-[1200px] px-5 py-16 md:px-8"><ErrorBox message="No Handout contract is configured for this build." /></div>;
-  else if (path.startsWith('/drop/')) page = <DropPage id={Number(path.slice(6))} addr={addr} />;
-  else if (path === '/create') page = <Create />;
-  else if (path === '/mine') page = <Mine />;
-  else page = <Board addr={addr} />;
+  if (!RUNG) page = <div className="mx-auto max-w-[1200px] px-5 py-16 md:px-8"><ErrorBox message="No Rung contract is configured for this build." /></div>;
+  else if (path === '/feed') page = <Feed />;
+  else if (path === '/back') page = <Back />;
+  else if (path === '/check') page = <Check addr={addr} />;
+  else page = <Home addr={addr} />;
   return (
     <>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-[60] focus:m-2 focus:bg-ink focus:p-2 focus:text-slip">

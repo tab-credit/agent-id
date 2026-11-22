@@ -40,7 +40,7 @@ export function WalletCheck({ path, addr, label = 'Check what you can claim' }: 
       <p id="wallet-hint" className={`hint ${bad ? 'text-stamp font-semibold' : ''}`}>
         {bad
           ? 'That is not a wallet address. It starts with 0x and has 40 more characters.'
-          : 'Paste your own address. Handout only reads public chain data and never asks you to connect, scan or sign in.'}
+          : 'Paste your own address. Rung only reads public chain data and never asks you to connect, scan or sign in.'}
       </p>
       {addr && (
         <button type="button" className="mt-3 text-sm underline" onClick={() => go(path)}>
