@@ -17,12 +17,13 @@ interface IERC20 {
 
 /// @title Rung
 /// @notice Borrow 1 USDT on your name.ai. Repay it, your line doubles.
-/// Every Agent ID holder starts with a 1 USDT line. Repaying inside the 72 hour term doubles the line
-/// (1, 2, 4 USDT). A late repayment freezes the handle for good. The record is keyed on the holder's
+/// Every Agent ID holder starts with a 1 USDT line. Borrow your full line and repay it inside the 72 hour term
+/// and the line doubles (1, 2, 4 USDT); a smaller loan repaid on time keeps the line where it is, so tiny loans
+/// cannot farm the ladder (the minimum loan is 0.1 USDT). A late repayment freezes the handle for good. The record is keyed on the holder's
 /// Agent ID handle, which is non-transferable and issued once per Binance user, so a defaulter cannot
 /// start over under a clean name and one person has one line however many wallets they run.
-/// Backers fund the pool and hold shares of it. Backers fund loans; defaults reduce the pool; nothing
-/// in this contract promises a return.
+/// Backers fund the pool and hold shares of it. A backer's shares unlock 72 hours after their latest deposit.
+/// Backers fund loans; defaults reduce the pool; nothing in this contract promises a return.
 /// @dev No owner, no admin, no pause, no fee, no upgrade. Nobody can move pool funds except through
 /// borrow, repay, withdraw and fund. Pool accounting is internal (`cash` plus `totalOutstanding`), so
 /// USDT sent straight to the contract is not part of the pool and cannot be used to inflate the share
@@ -33,6 +34,7 @@ contract Rung {
 
     uint128 public constant FIRST_LINE = 1e18;
     uint128 public constant MAX_LINE = 4e18;
+    uint128 public constant MIN_BORROW = 1e17;
     uint64 public constant TERM = 72 hours;
 
     /// One record per human: keccak256(handleOf(address)).
@@ -96,6 +98,11 @@ contract Rung {
 
     uint256 public totalShares;
     mapping(address => uint256) public shares;
+    /// Principal still open, bucketed by the hour its loan falls due (dueAt / 1 hours). Past-due buckets stop
+    /// counting toward nav() on their own.
+    mapping(uint256 => uint256) private _dueBucket;
+    /// A backer cannot withdraw before this time: TERM after their latest fund().
+    mapping(address => uint64) public lockedUntil;
     uint256 private _lock = 1;
 
     event Borrowed(bytes32 indexed handleHash, address indexed borrower, string handle, uint256 amount, uint256 dueAt);
@@ -116,6 +123,7 @@ contract Rung {
     error BadAmount();
     error PoolShort(uint256 cash);
     error NoLoan();
+    error Locked(uint256 until);
     error NotOverdue();
     error Illiquid(uint256 needed, uint256 cash);
     error TransferFailed();
@@ -149,7 +157,7 @@ contract Rung {
             b.line = FIRST_LINE;
             borrowers += 1;
         }
-        if (amount == 0 || amount > b.line) revert BadAmount();
+        if (amount < MIN_BORROW || amount > b.line) revert BadAmount();
         if (amount > cash) revert PoolShort(cash);
 
         // amount <= line <= MAX_LINE, so it fits in uint128
@@ -159,6 +167,7 @@ contract Rung {
         b.dueAt = _now() + TERM;
         cash -= amount;
         totalOutstanding += amount;
+        _dueBucket[b.dueAt / 1 hours] += amount;
         totalBorrowed += amount;
         loans += 1;
         _log(msg.sender, Kind.Borrowed, principal);
@@ -168,7 +177,7 @@ contract Rung {
     }
 
     /// @notice Repay your open loan in full. Approve exactly the principal to this contract first.
-    /// On time: your line doubles, up to 4 USDT. Late: the debt is cleared and the handle is frozen for good.
+    /// On time and equal to your full line: your line doubles, up to 4 USDT. Late: the debt is cleared and the handle is frozen for good.
     function repay() external nonReentrant {
         _repay(msg.sender);
     }
@@ -191,6 +200,7 @@ contract Rung {
         uint128 p = b.principal;
         b.writtenOff = true;
         totalOutstanding -= p;
+        _dueBucket[b.dueAt / 1 hours] -= p;
         totalWrittenOff += p;
         if (!b.frozen) {
             b.frozen = true;
@@ -211,14 +221,20 @@ contract Rung {
         b.principal = 0;
         cash += p;
         if (b.writtenOff) b.writtenOff = false;
-        else totalOutstanding -= p;
+        else {
+            totalOutstanding -= p;
+            _dueBucket[b.dueAt / 1 hours] -= p;
+        }
 
         if (onTime) {
-            b.onTimeRepays += 1;
-            uint128 doubled = b.line * 2;
-            b.line = doubled > MAX_LINE ? MAX_LINE : doubled;
-            totalRepaidOnTime += p;
-            repaidOnTime += 1;
+            // only a repaid full line climbs and counts, so dust loans cannot farm the ladder or the stats
+            if (p == b.line) {
+                b.onTimeRepays += 1;
+                uint128 doubled = b.line * 2;
+                b.line = doubled > MAX_LINE ? MAX_LINE : doubled;
+                totalRepaidOnTime += p;
+                repaidOnTime += 1;
+            }
         } else if (!b.frozen) {
             b.frozen = true;
             frozenCount += 1;
@@ -241,15 +257,18 @@ contract Rung {
         cash += amount;
         totalShares += minted;
         shares[msg.sender] += minted;
+        lockedUntil[msg.sender] = _now() + TERM;
         _pull(msg.sender, amount);
         emit Funded(msg.sender, amount, minted);
     }
 
-    /// @notice Burn shares for their share of the pool's value, paid in USDT from cash on hand.
-    /// Reverts while loans are out and cash on hand is short of that value.
+    /// @notice Burn shares for their share of the pool's value, paid in USDT from cash on hand. Reverts until 72
+    /// hours after your latest fund(), when the shares are worth 0, and while cash on hand is short of the value.
     function withdraw(uint256 burn) external nonReentrant returns (uint256 amount) {
         if (burn == 0 || burn > shares[msg.sender]) revert BadAmount();
-        amount = (burn * nav()) / totalShares;
+        if (block.timestamp < lockedUntil[msg.sender]) revert Locked(lockedUntil[msg.sender]);
+        amount = (burn * (nav() + 1)) / (totalShares + 1);
+        if (amount == 0) revert BadAmount();
         if (amount > cash) revert Illiquid(amount, cash);
 
         shares[msg.sender] -= burn;
@@ -261,14 +280,17 @@ contract Rung {
 
     // -------------------------------------------------------------------- views
 
-    /// @notice Pool value: cash on hand plus open loans that are not written off.
-    function nav() public view returns (uint256) {
-        return cash + totalOutstanding;
+    /// @notice Pool value: cash on hand plus open loans whose due hour has not yet passed. An unpaid loan leaves
+    /// the value within an hour of its due time, whether or not anyone has called writeOff.
+    function nav() public view returns (uint256 v) {
+        v = cash;
+        uint256 h = block.timestamp / 1 hours;
+        for (uint256 i; i <= TERM / 1 hours; ++i) v += _dueBucket[h + i];
     }
 
     /// @notice What a backer's shares are worth now, in USDT.
     function valueOf(address backer) external view returns (uint256) {
-        return totalShares == 0 ? 0 : (shares[backer] * nav()) / totalShares;
+        return (shares[backer] * (nav() + 1)) / (totalShares + 1);
     }
 
     /// @notice Why `who` can or cannot borrow right now. Status.CanBorrow means borrow() succeeds for an amount
@@ -278,7 +300,7 @@ contract Rung {
         Borrower storage b = _borrowers[keccak256(bytes(agentId.handleOf(who)))];
         if (b.frozen) return Status.Frozen;
         if (b.principal != 0) return block.timestamp > b.dueAt ? Status.Overdue : Status.HasLoan;
-        if (cash == 0) return Status.PoolEmpty;
+        if (cash < MIN_BORROW) return Status.PoolEmpty;
         return Status.CanBorrow;
     }
 

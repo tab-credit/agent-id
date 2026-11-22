@@ -97,7 +97,7 @@ check "$(rung 'lineOf(address)(uint256)' $HOLDER_A)" 2000000000000000000 "line d
 check "$(rung 'nav()(uint256)')" 300000000000000000000 "pool NAV still 300 USDT"
 $CLI status --for $HOLDER_A
 
-step "holder A borrows the 2 USDT rung"
+step "holder A borrows the full 2 USDT line (the rung that climbs to 4 when repaid on time)"
 $CLI borrow 2 --from $HOLDER_A
 INPUT2=$($CLI borrow 2 --from $HOLDER_A --json | jget inputData)
 A2=$(usdt $HOLDER_A)
@@ -107,6 +107,8 @@ check "$(delta $A2 $(usdt $HOLDER_A))" 2000000000000000000 "holder A received ex
 step "holder B asks for more than the first line, then borrows 1 USDT"
 unlock $HOLDER_B
 refused $CLI borrow 3 --from $HOLDER_B
+refused $CLI borrow 0.05 --from $HOLDER_B
+reverts $HOLDER_B $RUNG 'borrow(uint256)' 50000000000000000
 INPUTB=$($CLI borrow 1 --from $HOLDER_B --json | jget inputData)
 B0=$(usdt $HOLDER_B)
 send $HOLDER_B $RUNG $INPUTB
@@ -134,14 +136,17 @@ if [ "${KEEP:-0}" = "1" ]; then
   wait $ANVIL
 fi
 
-step "72 hours pass; holder B does not repay; anyone writes the loan off"
-cast rpc --rpc-url $RPC evm_increaseTime $((72 * 3600 + 1)) >/dev/null && cast rpc --rpc-url $RPC evm_mine >/dev/null
+step "73 hours pass; holder B does not repay; the overdue loans leave NAV by themselves, then anyone writes B's off"
+cast rpc --rpc-url $RPC evm_increaseTime $((73 * 3600 + 1)) >/dev/null && cast rpc --rpc-url $RPC evm_mine >/dev/null
 check "$(rung 'statusOf(address)(uint8)' $HOLDER_B)" 2 "B is Overdue"
 check "$(rung 'statusOf(address)(uint8)' $HOLDER_A)" 2 "A's open loan is Overdue too"
+check "$(rung 'nav()(uint256)')" 297000000000000000000 "pool NAV is 297 USDT before any writeOff: the 3 USDT past due left the books within the hour"
+check "$(rung 'totalOutstanding()(uint256)')" 3000000000000000000 "stats still show 3 USDT open"
 unlock $KEEPER
 send $KEEPER $RUNG 'writeOff(address)' $HOLDER_B
 check "$(rung 'statusOf(address)(uint8)' $HOLDER_B)" 3 "B is Frozen"
-check "$(rung 'nav()(uint256)')" 299000000000000000000 "pool NAV fell to 299 USDT: the unpaid dollar is out of the books"
+check "$(rung 'nav()(uint256)')" 297000000000000000000 "pool NAV stays 297 USDT after the writeOff: no double count"
+check "$(rung 'totalOutstanding()(uint256)')" 2000000000000000000 "B's dollar left the open stats, A's 2 USDT is still open"
 $CLI status --for $HOLDER_B
 refused $CLI borrow 1 --from $HOLDER_B
 reverts $HOLDER_B $RUNG $INPUTB
@@ -155,6 +160,6 @@ check "$(echo "$POOL" | jget borrowers)" 2 "2 Agent ID borrowers"
 check "$(echo "$POOL" | jget frozenCount)" 1 "1 frozen Agent ID"
 check "$(echo "$POOL" | jget repaidOnTime)" 1 "1 loan repaid on time"
 check "$(echo "$POOL" | jget loans)" 3 "3 loans made"
-check "$(echo "$POOL" | jget nav)" 299 "CLI reads NAV 299 USDT"
+check "$(echo "$POOL" | jget nav)" 297 "CLI reads NAV 297 USDT"
 
 echo; echo "E2E PASS"

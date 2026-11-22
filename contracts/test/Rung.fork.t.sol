@@ -345,6 +345,7 @@ contract RungForkTest is Test {
         _borrow(HOLDER_B, 1 ether);
         _borrow(HOLDER_C, 1 ether);
         assertEq(rung.poolStats().cash, 0);
+        vm.warp(block.timestamp + 72 hours); // the backer's lock ends; the loans are still inside their due hour
 
         vm.prank(backer);
         vm.expectRevert(abi.encodeWithSelector(Rung.Illiquid.selector, 3 ether, 0));
@@ -372,6 +373,7 @@ contract RungForkTest is Test {
         assertEq(rung.valueOf(backer2), 100 ether);
 
         uint256 before = USDT.balanceOf(backer2);
+        vm.warp(block.timestamp + 72 hours);
         vm.prank(backer2);
         rung.withdraw(minted);
         assertEq(USDT.balanceOf(backer2) - before, 100 ether);

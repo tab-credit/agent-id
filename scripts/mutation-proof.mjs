@@ -18,13 +18,19 @@ const MUTANTS = [
   ["on-time check removed from repay", "bool onTime = block.timestamp <= b.dueAt;", "bool onTime = true;"],
   ["line cap removed", "b.line = doubled > MAX_LINE ? MAX_LINE : doubled;", "b.line = doubled;"],
   ["writeOff allowed before the due time", "        if (block.timestamp <= b.dueAt) revert NotOverdue();\n", ""],
-  ["pool value read from raw token balance (donation inflation)", "return cash + totalOutstanding;", "return usdt.balanceOf(address(this)) + totalOutstanding;"],
+  ["pool value read from raw token balance (donation inflation)", "        v = cash;\n", "        v = usdt.balanceOf(address(this));\n"],
+  ["line climbs on any on-time repay, not only a repaid full line (dust climb)", "            if (p == b.line) {", "            if (true) {"],
+  ["NAV counts every open loan, past-due buckets never leave (stale NAV)", "        for (uint256 i; i <= TERM / 1 hours; ++i) v += _dueBucket[h + i];\n", "        v += totalOutstanding;\n"],
+  ["repay leaves the loan in its due bucket (NAV double count)", "            totalOutstanding -= p;\n            _dueBucket[b.dueAt / 1 hours] -= p;\n", "            totalOutstanding -= p;\n"],
+  ["minimum borrow removed", "amount < MIN_BORROW || amount > b.line", "amount == 0 || amount > b.line"],
+  ["backer withdraw lock removed (JIT sandwich)", "        if (block.timestamp < lockedUntil[msg.sender]) revert Locked(lockedUntil[msg.sender]);\n", ""],
+  ["zero-value withdraw allowed (orphan NAV)", "(totalShares + 1);\n        if (amount == 0) revert BadAmount();\n", "(totalShares + 1);\n"],
 ];
 
 function forge() {
   const r = spawnSync("forge", ["test"], { cwd: join(root, "contracts"), env, encoding: "utf8", maxBuffer: 64 << 20 });
   const out = (r.stdout || "") + (r.stderr || "");
-  return { code: r.status, out, failed: [...new Set([...out.matchAll(/\[FAIL[^\]]*\] (\w+)\(\)/g)].map((m) => m[1]))], suite: (out.match(/Suite result:.*/) || [""])[0] };
+  return { code: r.status, out, failed: [...new Set([...out.matchAll(/\[FAIL[^\]]*\] (\w+)\(\)/g)].map((m) => m[1]))], suite: (out.match(/Ran \d+ test suites.*: (\d+ tests passed, \d+ failed)/) || ["", ""])[1] };
 }
 
 const head = spawnSync("cast", ["block-number", "--rpc-url", process.env.BSC_RPC_URL || "https://bsc-mainnet.public.blastapi.io"], { encoding: "utf8" }).stdout.trim();
@@ -49,7 +55,7 @@ console.log("GREEN restored:", green.suite);
 const md = [
   "# Fork tests against the live Agent ID contract",
   "",
-  `Command: \`cd contracts && forge test\`. Forks BNB Chain mainnet via \`${process.env.BSC_RPC_URL || "https://bsc-mainnet.public.blastapi.io"}\` (head block ${head} at run time, ${new Date().toISOString().slice(0, 10)}). Holders are real Agent ID addresses impersonated on the fork; USDT is the real BSC USDT contract. Reproduce with \`node scripts/mutation-proof.mjs\`.`,
+  `Command: \`cd contracts && forge test\` (Rung.fork.t.sol plus the review regression suite RungReview.fork.t.sol). Forks BNB Chain mainnet via \`${process.env.BSC_RPC_URL || "https://bsc-mainnet.public.blastapi.io"}\` (head block ${head} at run time, ${new Date().toISOString().slice(0, 10)}). Holders are real Agent ID addresses impersonated on the fork; USDT is the real BSC USDT contract. Reproduce with \`node scripts/mutation-proof.mjs\`.`,
   "",
   "## Green",
   "",
@@ -63,7 +69,7 @@ const md = [
   "",
   "| Mutant | Suite | Tests that turned red |",
   "|---|---|---|",
-  ...rows.map((r) => `| ${r.name} | ${r.suite.replace(/Suite result: /, "").replace(/; finished.*/, "")} | ${r.failed.join(", ")} |`),
+  ...rows.map((r) => `| ${r.name} | ${r.suite} | ${r.failed.join(", ")} |`),
   "",
 ].join("\n");
 writeFileSync(join(root, "evidence/01-fork-tests.md"), md);
