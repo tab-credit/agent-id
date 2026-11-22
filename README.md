@@ -1,87 +1,93 @@
-# Handout
+# Rung
 
-**Token drops that pay each human once, claimed by your agent.**
+**Borrow 1 USDT on your name.ai. Repay it, your line doubles.**
 
-Handout is a BNB Chain contract that holds token drops funded by projects. Any Agent ID holder claims one share by telling their Binance Agentic Wallet agent "claim my Handouts". The contract keys every claim on the claimer's Agent ID handle. Agent ID is soulbound and issued once per Binance user, so a farm running 500 wallets gets exactly one share.
+Rung is a BNB Chain contract that lends USDT to Agent ID holders. Every holder starts with a 1 USDT line, interest free, due in 72 hours. Each on-time repayment doubles the line: 1, 2, 4 USDT. A late repayment freezes that Agent ID for good. The record is keyed on the holder's Agent ID handle, which is soulbound and issued once per Binance user, so one person has one line however many wallets they run, and a defaulter cannot start over under a clean name.
 
 - Ownerless, immutable contract: no admin, no pause, no fee, no upgrade.
-- Works with native BNB and any standard BEP-20 (USDT, USDC, a project's own token).
-- Drops are open to every Agent ID holder, or addressed to a list of registered `.ai` handles (checked with `ownerOfHandle` at creation). Pay `alice.ai` and `bob.ai` without ever asking for their addresses.
-- Ships as an Agentic Wallet skill, so any agent running the `binance-agentic-wallet` skill can find and claim drops with a preview and the user's confirmation.
+- Borrow and repay with one sentence to your Binance Agentic Wallet agent. Each transaction shows a preview and waits for your yes.
+- Every repayment writes to a public ledger of Agent ID repayment history that grows with each loan.
+- Backers fund the pool and hold shares of it. Backers fund loans; defaults reduce the pool.
 
 ## How Agent ID drives every step
 
 | Step | Agent ID call | What it decides |
 |---|---|---|
-| Eligibility | `balanceOf(claimer) > 0` | Only Agent ID holders can claim |
-| One per human | `keccak256(handleOf(claimer))` is the claim ledger key | A handle claims each drop once; `uniqueHumans` counts distinct handles served |
-| Named drops | creator lists handles; claim checks the claimer's handle against the list | Rewards reach specific `.ai` names, escrowed until they claim |
-| Claim feed | `Claimed` event carries the handle; the feed shows `name.ai` only | Social proof without exposing anyone's address |
+| Who can borrow | `balanceOf(borrower) > 0` | Only Agent ID holders have a line |
+| One line per human | `keccak256(handleOf(borrower))` keys the borrower record | One person, one line, one loan at a time |
+| The ladder | on-time repayments recorded on the handle | The line climbs 1, 2, 4 USDT |
+| Consequence | a late repayment sets `frozen` on the handle | A soulbound name cannot be swapped for a clean one |
+| Feed | events carry the handle; the feed shows `name.ai` only | Social proof without exposing anyone's address |
 
 Agent ID contract: [`0x60b9262456de011f7d15a54cdd8c48baaa8b022f`](https://bscscan.com/address/0x60b9262456de011f7d15a54cdd8c48baaa8b022f) (SPACE ID Agent ID, 248,109 holders on BscScan, 2026-11-21).
 
-## Claim with your agent
+## Borrow with your agent
 
 ```bash
 npx skills add binance/binance-skills-hub/skills/binance-web3/binance-agentic-wallet   # baw wallet skill
-npx skills add <this repo>/skill/handout                                               # Handout skill
+npx skills add <this repo>/skill/rung                                                  # Rung skill
 ```
 
-Then tell your agent: **"Claim my Handouts."** It runs this flow from [`skill/handout/SKILL.md`](skill/handout/SKILL.md):
+Then tell your agent: **"Borrow my first dollar."** It runs this flow from [`skill/rung/SKILL.md`](skill/rung/SKILL.md):
 
 1. `baw wallet address` and `baw wallet agent-id` confirm your Agent ID.
-2. `node scripts/handout.mjs drops --for <your address>` lists drops with your status on each.
-3. `node scripts/handout.mjs claim <id> --from <your address>` prints the exact call:
+2. `node scripts/rung.mjs status --for <your address>` shows your line and status.
+3. `node scripts/rung.mjs borrow 1 --from <your address>` prints the exact call:
    ```
-   baw contract-call preview --binanceChainId 56 --from <you> --to <Handout> --value 0 --inputData 0x379607f5…0001 --json
+   baw contract-call preview --binanceChainId 56 --from <you> --to <Rung> --value 0 --inputData 0xc5ebeaec…0de0b6b3a7640000 --json
    ```
-4. The agent shows you the preview (balance changes, risks), waits for your yes, then runs `baw contract-call execute`.
+4. The agent tells you the due time and the freeze rule, shows the preview (balance changes, risks), waits for your yes, then runs `baw contract-call execute`.
+
+To repay, say **"Repay my Rung loan."** `node scripts/rung.mjs repay --from <your address>` prints two calls: an approval of exactly the principal in USDT, then `repay()`. Each gets its own preview and its own yes. Your line doubles and your Agent ID is ready for the next rung.
 
 Contract calls from an Agentic Wallet use Developer Mode (Binance App > Agentic Wallet > Settings > Developer Mode). The skill checks it before building anything.
 
-## Fund a drop
+## Back the pool
 
 From the web app (`web/`) with any browser wallet, or directly:
 
 ```bash
-# 50 claims of 1 USDT, open for 14 days: approve exactly 50 USDT, then create
-cast send 0x55d398326f99059fF775485246999027B3197955 'approve(address,uint256)' <Handout> 50000000000000000000
-cast send <Handout> 'createDrop(address,uint128,uint32,uint64,string,string[])' \
-  0x55d398326f99059fF775485246999027B3197955 1000000000000000000 50 <deadline> "50 x 1 USDT, one per human" '[]'
+# fund 300 USDT: approve exactly 300, then fund
+cast send 0x55d398326f99059fF775485246999027B3197955 'approve(address,uint256)' <Rung> 300000000000000000000
+cast send <Rung> 'fund(uint256)' 300000000000000000000
 ```
 
-The creator alone can call `reclaim(id)` after the deadline to take back that drop's unclaimed remainder.
+Backers receive shares at the pool's current value (first deposit 1:1). `withdraw(shares)` pays `shares * NAV / totalShares` in USDT from cash on hand. Backers fund loans; defaults reduce the pool. Pool accounting is internal, so USDT sent straight to the contract is outside the pool and cannot move the share price.
 
 ## Contract
 
-[`contracts/src/Handout.sol`](contracts/src/Handout.sol)
+[`contracts/src/Rung.sol`](contracts/src/Rung.sol)
 
 | Function | Who | Effect |
 |---|---|---|
-| `createDrop(token, amountPerClaim, maxClaims, deadline, title, handles)` | anyone | Locks `amountPerClaim * maxClaims` (BNB as `msg.value`, or an exact BEP-20 approval). Deadline at most 365 days out. Fee-on-transfer tokens revert. |
-| `claim(id)` | Agent ID holder | Pays one share if `statusOf(id, caller) == Claimable` |
-| `reclaim(id)` | that drop's creator, after its deadline | Returns the unclaimed remainder |
-| `statusOf(id, who)` | view | `Claimable`, `NoDrop`, `Expired`, `Reclaimed`, `Exhausted`, `NoAgentId`, `NotListed`, `AlreadyClaimed` |
-| `getDrop`, `dropCount`, `recentClaims`, `claimCount`, `uniqueHumans` | view | Board and feed |
+| `borrow(amount)` | Agent ID holder, not frozen, no open loan | Sends up to `lineOf` USDT, due in 72 hours |
+| `repay()` | the borrower (approve exactly the principal first) | On time: line doubles, capped at 4 USDT. Late: debt cleared, Agent ID frozen |
+| `repayFor(borrower)` | anyone | Pays a borrower's open loan, for example a friend covering it; a late loan stays frozen |
+| `writeOff(borrower)` | anyone, after the due time | Removes the loan from the pool's books and freezes the handle; a later repayment returns the USDT to the pool |
+| `fund(amount)` / `withdraw(shares)` | anyone | Backer deposits and withdrawals at NAV |
+| `statusOf`, `lineOf`, `loanOf`, `poolStats`, `nav`, `valueOf`, `recentEvents` | view | Board, feed and eligibility |
 
-**Permissions.** The contract has no owner. Nobody can mint, pause, freeze, change fees or withdraw another creator's funds. A claim sends tokens to the claimer and takes nothing from them except gas.
+`statusOf` returns `CanBorrow`, `HasLoan`, `Overdue`, `Frozen`, `NoAgentId` or `PoolEmpty`.
+
+**Permissions.** The contract has no owner. Nobody can mint, pause, freeze, change the line, set a fee or withdraw pool funds. A freeze happens only through the repayment rules above. Borrowing sends USDT to the borrower and takes nothing but gas; repaying pulls exactly the approved principal.
 
 ## Proof
 
 | Check | Command | Result |
 |---|---|---|
-| Fork tests against the live Agent ID contract | `cd contracts && forge test` | 11/11 pass ([evidence/01-fork-tests.md](evidence/01-fork-tests.md)) |
-| Tests that can fail | double-claim guard, Agent ID gate and registered-handle check each removed | each mutant turns a test red ([evidence/01-fork-tests.md](evidence/01-fork-tests.md)) |
-| Full flow on a BSC mainnet fork | `./scripts/e2e-fork.sh` | deploy, 3 drops, real holders claim with the CLI's calldata, repeat and no-Agent-ID claims revert, reclaim returns the rest ([evidence/02-e2e-fork.md](evidence/02-e2e-fork.md)) |
+| Fork tests against the live Agent ID contract and real BSC USDT | `cd contracts && forge test` | 20/20 pass ([evidence/01-fork-tests.md](evidence/01-fork-tests.md)) |
+| Tests that can fail | Agent ID gate, frozen check, on-time check, line cap, write-off timing and the share-price guard each removed | each mutant turns a test red, restored source is green ([evidence/01-fork-tests.md](evidence/01-fork-tests.md), `node scripts/mutation-proof.mjs`) |
+| Full flow on a BSC mainnet fork | `./scripts/e2e-fork.sh` | deploy, 300 USDT pool, real holders borrow and repay with the CLI's calldata, line 1 to 2, an unpaid loan is written off and its holder frozen, an address without Agent ID is refused ([evidence/02-e2e-fork.md](evidence/02-e2e-fork.md)) |
 
 ## Repo
 
 ```
-contracts/   Foundry project: Handout.sol, fork tests, Deploy.s.sol
-skill/handout/   Agentic Wallet skill + zero-dependency CLI (Node 18+)
-web/         drop board, eligibility check, creator console
-scripts/     e2e-fork.sh
-evidence/    saved outputs of the runs above
+contracts/       Foundry project: Rung.sol, fork tests, Deploy.s.sol
+skill/rung/      Agentic Wallet skill + zero-dependency CLI (Node 18+)
+web/             live pool panel, line check, feed, backer console
+scripts/         e2e-fork.sh, mutation-proof.mjs
+evidence/        saved outputs of the runs above
+archive/handout/ the earlier Handout drops contract, kept for history
 ```
 
 ## Deploy
@@ -92,6 +98,6 @@ forge script script/Deploy.s.sol --rpc-url https://bsc-dataseed.bnbchain.org --a
   --verify --verifier etherscan --etherscan-api-key $ETHERSCAN_API_KEY
 ```
 
-Writes `deployments/bsc.json` and `skill/handout/scripts/handout.json`, which the skill and web app read.
+Writes `deployments/bsc.json` and `skill/rung/scripts/rung.json`, which the skill and web app read.
 
 MIT licensed.

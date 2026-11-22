@@ -1,33 +1,33 @@
-# Agent ID Hackathon submission: Handout
+# Agent ID Hackathon submission: Rung
 
 Form: https://app.binance.com/uni-qr/user-survey/fb26d2bd25e04329b1ba77c7b3811d23 (Binance login required). Deadline 2026-12-09 08:00 UTC.
 
 ## Project name
-Handout
+Rung
 
 ## One-line description
-Token drops that pay each human once: projects fund a drop, and Agent ID holders claim one share each through their Agentic Wallet agent.
+Borrow 1 USDT on your name.ai. Repay it, your line doubles.
 
 ## Website
 The deployed `web/` app (static build: `cd web && npm run build`, serve `web/dist`).
 
 ## Contract address(es)
-Handout on BNB Chain mainnet, as recorded in `deployments/bsc.json` (`handout` field) by `contracts/script/Deploy.s.sol`. Source verified on BscScan.
-If a project funds a drop with its own token, that token contract is listed too.
+Rung on BNB Chain mainnet, as recorded in `deployments/bsc.json` (`rung` field) by `contracts/script/Deploy.s.sol`. Source verified on BscScan.
+The lent asset is BSC USDT (0x55d398326f99059fF775485246999027B3197955), listed as well.
 
 ## Agent ID usage description
-Agent ID is the core of Handout. A claim calls `balanceOf` on the Agent ID contract (0x60b9262456de011f7d15a54cdd8c48baaa8b022f) to admit only holders, then keys the one-claim-per-human ledger on `keccak256(handleOf(claimer))`. Because Agent ID is soulbound and issued once per Binance user, each person claims each drop once, no matter how many wallets they control. That uniqueness gives projects sybil-resistant token distribution with no snapshot, Merkle list or off-chain scoring. Creators can also address a drop to a list of `.ai` handles. The contract checks the claimer's handle against the list, so specific agents get rewards without anyone handling their addresses. Every `Claimed` event carries the handle, and the public feed shows `name.ai` only. Holders claim through a published Agentic Wallet skill. It lists eligible drops, builds the `baw contract-call`, shows the preview and executes only after the user confirms.
+Agent ID is the core of Rung. A borrow calls `balanceOf` on the Agent ID contract (0x60b9262456de011f7d15a54cdd8c48baaa8b022f) to admit only holders, then keys the borrower record on `keccak256(handleOf(borrower))`: the line, the on-time repayments and the frozen flag all live on the handle. Because Agent ID is soulbound and issued once per Binance user, each person has one line however many wallets they control, and a late repayment freezes a name that cannot be swapped for a clean one. That makes unsecured micro-credit possible: 1 USDT first, doubling to 2 and 4 with each on-time repayment, so the contract builds a repayment history for Agent IDs that grows with every loan. Every `Borrowed`, `Repaid` and `WrittenOff` event carries the handle, and the public feed shows `name.ai` only. Holders borrow and repay through a published Agentic Wallet skill. It checks the line, states the due time and the freeze rule, builds each `baw contract-call`, shows the preview and executes only after the user confirms every transaction. Backers fund the pool through the web app.
 
 ## How users interact
-1. Install the `handout` skill alongside `binance-agentic-wallet`.
-2. Tell the agent "claim my Handouts".
-3. Review the preview (incoming tokens only) and confirm.
+1. Install the `rung` skill alongside `binance-agentic-wallet`.
+2. Tell the agent "borrow my first dollar". Review the preview (1 USDT in, no fee, due in 72 hours) and confirm.
+3. Tell the agent "repay my Rung loan". Confirm the exact-amount approval, then the repayment. The line doubles.
 
 ## Open source repository
-This repository (MIT). Contract source, fork tests, e2e script and saved evidence included.
+This repository (MIT). Contract source, fork tests, mutation proof, e2e script and saved evidence included.
 
 ## Owner permissions disclosure
-None. Handout has no owner, admin, pause, mint, fee or upgrade path. A drop's creator can reclaim only that drop's unclaimed remainder, only after its deadline.
+None. Rung has no owner, admin, pause, mint, fee or upgrade path. Nobody can freeze or unfreeze an Agent ID except through the repayment rules in the contract, and nobody can withdraw pool funds except backers redeeming their own shares.
 
 ## Track
 Agent Application Innovation Award, with on-chain activity also counted for the Agent ID Ecosystem Pioneer Award.
@@ -36,4 +36,4 @@ Agent Application Innovation Award, with on-chain activity also counted for the 
 The BNB Chain address Kamal chooses for payouts.
 
 ## Community post (Promotion Campaign)
-> Every airdrop gets farmed. Handout pays each human once: projects fund a drop on BNB Chain, Agent ID holders tell their agent "claim my Handouts", the contract checks the .ai handle and pays one share per person. Open source, ownerless. #BinanceWalletHackathon #AgenticWallet
+> Many Agent ID wallets hold pocket change. Rung lends them 1 USDT on their name.ai: repay it and the line doubles to 2, then 4. Borrow and repay by telling your agent. Open source, ownerless. #BinanceWalletHackathon #AgenticWallet

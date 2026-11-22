@@ -1,19 +1,18 @@
-# Handout demo script (90 seconds)
+# Rung demo script (90 seconds)
 
-Setup: two windows side by side. Left, the Handout web app on the board. Right, a terminal running an agent with the `binance-agentic-wallet` and `handout` skills, signed in to an Agentic Wallet that holds an Agent ID and has Developer Mode on.
+Setup: two windows side by side. Left, the Rung web app on the home panel. Right, a terminal running an agent with the `binance-agentic-wallet` and `rung` skills, signed in to an Agentic Wallet that holds an Agent ID and has Developer Mode on.
 
 | Time | On screen | Voice |
 |---|---|---|
-| 0:00 | Board: live drops as paper tickets, counters for drops, claims, unique humans | "Every airdrop has the same problem. One farmer with five hundred wallets takes five hundred shares." |
-| 0:08 | Zoom on the "1 per human" stamp on a drop | "Handout fixes that with Agent ID. Every Binance user gets one, it cannot be transferred, and our contract lets each one claim a drop once." |
-| 0:18 | Create page: token USDT, 1 per claim, 50 claims, 14 days, title. Summary line: "You lock 50 USDT. 50 different Agent ID holders can each claim 1 USDT." | "A project funds a drop in one transaction. The approval is exact, never unlimited." |
-| 0:30 | Wallet confirms, drop appears on the board | "It is live. No snapshot, no Merkle list, no sybil scoring service." |
-| 0:36 | Terminal: user types "claim my Handouts" | "Now the holder's side. They do not open a website. They ask their agent." |
-| 0:42 | Agent runs `baw wallet agent-id`, then `handout drops --for`, and lists the new drop as Claimable | "The agent checks their Agent ID and finds the drops they can claim." |
-| 0:50 | Agent shows the `baw contract-call preview`: incoming 1 USDT, no risks, then asks "Confirm?" | "It previews the exact call. Tokens only come in, nothing goes out but gas. The user confirms." |
-| 0:58 | `execute` returns a tx hash; board feed shows `<handle>.ai claimed drop #N` | "Claimed. The feed shows the handle, never the address." |
-| 1:05 | Agent tries again: "AlreadyClaimed". A second wallet without Agent ID: "NoAgentId" | "Ask twice and the contract says no. Bring a wallet without an Agent ID and it says no." |
-| 1:14 | Create page: a named drop for three `.ai` handles | "Drops can also pay named agents. Reward alice.ai for a bug report without asking for her address." |
-| 1:22 | BscScan verified contract, "no owner" line in the code | "Open source, verified, ownerless. Handout: token drops that pay each human once." |
+| 0:00 | Home: the line "Borrow 1 USDT on your name.ai. Repay it, your line doubles." and the live pool panel read from BSC | "The median Agent ID wallet we sampled holds about twenty-three cents. A name, and no capital." |
+| 0:08 | The ladder: three rungs, 1, 2, 4 USDT | "Rung lends against the name. One dollar first. Repay it and the line doubles." |
+| 0:16 | Terminal: user types "borrow my first dollar" | "The holder does not open a website. They ask their agent." |
+| 0:22 | Agent runs `baw wallet agent-id`, then `rung status`, and reports CanBorrow, line 1 USDT | "It checks the Agent ID and the line." |
+| 0:30 | Agent states: "1 USDT, no fee, due in 72 hours. Repay on time and your line doubles. Repay late and this name is frozen for good." Then shows the `baw contract-call preview`: incoming 1 USDT, no risks | "It says the due time and the rule before anything is signed, then shows the preview." |
+| 0:40 | User says yes. `execute` returns a tx hash; the panel's loans-out ticks up, the feed shows `<handle>.ai borrowed 1 USDT` | "One dollar lands. The feed shows the handle, never the address." |
+| 0:50 | User: "repay my Rung loan". Agent shows two calls: approve exactly 1 USDT, then repay. Confirms each | "Repaying is two confirmed calls. The approval is exactly one dollar, never unlimited." |
+| 1:02 | Status reads line 2 USDT; the feed shows `<handle>.ai repaid on time`; panel repaid count goes up | "Repaid on time. The line is now two dollars." |
+| 1:10 | Terminal: a wallet without an Agent ID asks to borrow and gets NoAgentId; a frozen handle gets Frozen | "No Agent ID, no line. A late name stays frozen, and a soulbound name cannot be swapped for a clean one." |
+| 1:20 | Back page: backer approves and funds the pool, shares and NAV update. BscScan verified contract, "no owner" line in the code | "Backers fund the loans. Open source, verified, ownerless. Rung: borrow 1 USDT on your name.ai." |
 
-Recording notes: record the terminal at 125% zoom. Keep the BscScan tab preloaded. The repeat-claim and no-Agent-ID refusals can come from `node scripts/handout.mjs status` when only one Agentic Wallet is available.
+Recording notes: record the terminal at 125% zoom. Keep the BscScan tab preloaded. The refusal clips can come from `node scripts/rung.mjs status --for <address>` when only one Agentic Wallet is available.
