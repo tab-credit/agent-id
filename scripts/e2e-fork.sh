@@ -17,6 +17,7 @@ KEEPER=0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
 AGENT_ID=0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F
 USDT=0x55d398326f99059fF775485246999027B3197955
 USDT_WHALE=${USDT_WHALE:-0xF977814e90dA44bFA03b6295A0616a897441aceC}
+BACKER2=0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65
 HOLDER_A=0xDf9fADB31CbBb4674811daEBd49A7d920D37fE8D
 HOLDER_B=0xe3b273b4f2fAb5990E20a045B7e3608C2174FE24
 FARMER=0x000000000000000000000000000000000000bEEF
@@ -167,5 +168,35 @@ check "$(echo "$POOL" | jget frozenCount)" 1 "1 frozen Agent ID"
 check "$(echo "$POOL" | jget repaidOnTime)" 1 "1 loan repaid on time"
 check "$(echo "$POOL" | jget loans)" 3 "3 loans made"
 check "$(echo "$POOL" | jget nav)" 297 "CLI reads NAV 297 USDT"
+
+step "backer lock: a second backer funds 10 USDT, the 72 hour lock holds, a second fund restarts it, then the exit pays out"
+unlock $BACKER2
+send $USDT_WHALE $USDT 'transfer(address,uint256)' $BACKER2 $(w 15)
+send $BACKER2 $USDT 'approve(address,uint256)' $RUNG $(w 10)
+send $BACKER2 $RUNG 'fund(uint256)' $(w 10)
+TS1=$(cast block latest --rpc-url $RPC --field timestamp)
+check "$(rung 'lockedUntil(address)(uint64)' $BACKER2)" $((TS1 + 72 * 3600)) "lock runs 72 hours from the fund"
+SH1=$(rung 'shares(address)(uint256)' $BACKER2)
+# a locked withdraw must revert with the Locked error itself, not for some other reason
+locked() { local out; out=$(cast call --rpc-url $RPC --from $BACKER2 $RUNG 'withdraw(uint256)' "$1" 2>&1 || true); echo "$out" | grep -q "$(cast sig 'Locked(uint256)')" && echo locked || echo "other: $out"; }
+check "$(locked $SH1)" locked "withdraw at 0h reverts with Locked"
+warp $((71 * 3600))
+check "$(locked $SH1)" locked "withdraw at 71h reverts with Locked"
+reverts $BACKER2 $RUNG 'withdraw(uint256)' $SH1
+send $BACKER2 $USDT 'approve(address,uint256)' $RUNG $(w 5)
+send $BACKER2 $RUNG 'fund(uint256)' $(w 5)
+TS2=$(cast block latest --rpc-url $RPC --field timestamp)
+check "$(rung 'lockedUntil(address)(uint64)' $BACKER2)" $((TS2 + 72 * 3600)) "the second fund restarts the lock from now"
+SH=$(rung 'shares(address)(uint256)' $BACKER2)
+warp $((2 * 3600))
+check "$(locked $SH)" locked "73h after the first fund, 2h after the second: still Locked"
+warp $((71 * 3600))
+TOT=$(rung 'totalShares()(uint256)'); NAV=$(rung 'nav()(uint256)')
+WANT=$(node -e "console.log((BigInt('$SH')*(BigInt('$NAV')+1n)/(BigInt('$TOT')+1n)).toString())")
+U0=$(usdt $BACKER2)
+send $BACKER2 $RUNG 'withdraw(uint256)' $SH
+check "$(delta $U0 $(usdt $BACKER2))" "$WANT" "backer exits all shares and receives exactly their pro-rata value ($WANT wei)"
+check "$(rung 'shares(address)(uint256)' $BACKER2)" 0 "backer holds no shares after the exit"
+check "$(node -e "const d=BigInt('$WANT');console.log(d>14000000000000000000n&&d<=15000000000000000000n)")" true "payout is at most the 15 USDT funded and within 1 USDT of it: shares were bought at the post-loss price"
 
 echo; echo "E2E PASS"
