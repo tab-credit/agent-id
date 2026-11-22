@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Read-only launch check of a Rung deployment against its config. Sends no transaction and needs no key.
-#   scripts/pilot-preflight.sh [deployments/bsc.json]      env: RUNG_RPC overrides the config rpc
+#   scripts/pilot-preflight.sh [deployments/bsc.json]
+#   env: RUNG_RPC overrides the config rpc.
+#        EXPECT_REGISTRY, EXPECT_SIGNER, EXPECT_OWNER: addresses you took from outside the deployment JSON (the
+#        Agent ID announcement, BscScan, the SPACE ID team). Each one that is set must equal what the chain says;
+#        without them the config's own pin is the only reference.
 # Asserts the five pilot constants on the deployed contract, that its registry and USDT are the ones in the
 # config, and that the registry's live signer is the pinned one; prints the pool size 4 USDT of exposure per
 # Agent ID needs. Exits non-zero on any miss.
@@ -32,7 +36,19 @@ is hold "$(call "$RUNG" 'MIN_HOLD()(uint256)')" 86400 "MIN_HOLD is 24 h (86400 s
 is registry "$(call "$RUNG" 'agentId()(address)')" "$AGENT_ID" "Rung's registry is the config's Agent ID"
 is usdt "$(call "$RUNG" 'usdt()(address)')" "$USDT" "Rung lends the config's USDT"
 is signer "$(call "$AGENT_ID" 'signer()(address)')" "$SIGNER" "the registry's live signer is the pinned signer"
+[ "$(cast code --rpc-url "$RPC" "$AGENT_ID" | wc -c)" -gt 10 ] && ok "the registry has code at $AGENT_ID" || bad "no contract code at the registry $AGENT_ID"
+[ "$(cast code --rpc-url "$RPC" "$(call "$RUNG" 'agentId()(address)')" | wc -c)" -gt 10 ] && ok "the registry Rung points at has code" || bad "no contract code at the registry Rung points at"
 OWNER=$(call "$AGENT_ID" 'owner()(address)'); PENDING=$(call "$AGENT_ID" 'pendingOwner()(address)')
+if [ -n "${EXPECT_REGISTRY:-}" ]; then
+  is expreg "$AGENT_ID" "$EXPECT_REGISTRY" "config registry equals EXPECT_REGISTRY"
+  is expregc "$(call "$RUNG" 'agentId()(address)')" "$EXPECT_REGISTRY" "Rung's registry equals EXPECT_REGISTRY"
+else echo "info: EXPECT_REGISTRY not set, the registry is only checked against the config"; fi
+if [ -n "${EXPECT_SIGNER:-}" ]; then
+  is expsig "$(call "$AGENT_ID" 'signer()(address)')" "$EXPECT_SIGNER" "registry signer equals EXPECT_SIGNER"
+  is expsigc "$SIGNER" "$EXPECT_SIGNER" "config's pinned signer equals EXPECT_SIGNER"
+else echo "info: EXPECT_SIGNER not set, the signer is only checked against the config pin"; fi
+if [ -n "${EXPECT_OWNER:-}" ]; then is expown "$OWNER" "$EXPECT_OWNER" "registry owner equals EXPECT_OWNER"
+else echo "info: EXPECT_OWNER not set, the owner is not checked"; fi
 echo "info: registry owner $OWNER, pending owner $PENDING (owner can mint handles and rotate the signer)"
 
 MAX=$(call "$RUNG" 'MAX_LINE()(uint256)'); CASH=$(call "$RUNG" 'nav()(uint256)')

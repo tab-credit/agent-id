@@ -56,7 +56,8 @@ check "$(cast call --rpc-url $RPC $RUNG 'usdt()(address)')" "$USDT" "lends real 
 export RUNG_ADDRESS=$RUNG RUNG_RPC=$RPC
 
 step "launch preflight on the fresh deployment (read only)"
-RUNG_RPC=$RPC ./scripts/pilot-preflight.sh deployments/31337.json
+EXPECT_REGISTRY=$AGENT_ID RUNG_RPC=$RPC ./scripts/pilot-preflight.sh deployments/31337.json
+if EXPECT_SIGNER=0x000000000000000000000000000000000000dEaD RUNG_RPC=$RPC ./scripts/pilot-preflight.sh deployments/31337.json >/dev/null; then die "preflight passed with a wrong EXPECT_SIGNER"; else echo "PASS: preflight fails on a wrong EXPECT_SIGNER"; fi
 
 step "backer funds the pool with 300 USDT (exact approval)"
 unlock $USDT_WHALE; unlock $BACKER
