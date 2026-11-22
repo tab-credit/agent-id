@@ -2,7 +2,7 @@
 
 **Borrow 1 USDT on your name.ai. Repay it, your line doubles.**
 
-Rung is a BNB Chain contract that lends USDT to Agent ID holders. Every holder starts with a 1 USDT line, interest free, due in 72 hours. Hold the loan at least a day, repay the full line on time, and your line doubles: 1, 2, 4 USDT. A smaller loan, or a repayment inside the first day, keeps the line, and the smallest loan is 0.1 USDT, so tiny or same-block loans cannot farm the ladder. A late repayment freezes that Agent ID for good. The record is keyed on the holder's Agent ID handle, which is soulbound and issued once per Binance user, so one person has one line however many wallets they run, and a defaulter cannot start over under a clean name.
+Rung is a BNB Chain contract that lends USDT to Agent ID holders. Every holder starts with a 1 USDT line, interest free, due in 72 hours. Hold the loan at least a day, repay the full line on time, and your line doubles: 1, 2, 4 USDT. A smaller loan, or a repayment inside the first day, keeps the line, and the smallest loan is 0.1 USDT, so tiny or same-block loans cannot farm the ladder. A late repayment freezes that Agent ID for good. The record is keyed on the holder's Agent ID handle, which is soulbound: it cannot move to another wallet, and a wallet that holds one cannot take a second. That gives one line per handle, a worst-case exposure of 4 USDT per handle, and a sybil cost of one Binance account per handle. The registry's owner and signer keys decide who receives a handle and Rung trusts them, so a new line needs a new handle on a new wallet.
 
 - Ownerless, immutable contract: no admin, no pause, no fee, no upgrade.
 - Borrow and repay with one sentence to your Binance Agentic Wallet agent. Each transaction shows a preview and waits for your yes.
@@ -14,9 +14,9 @@ Rung is a BNB Chain contract that lends USDT to Agent ID holders. Every holder s
 | Step | Agent ID call | What it decides |
 |---|---|---|
 | Who can borrow | `balanceOf(borrower) > 0` | Only Agent ID holders have a line |
-| One line per human | `keccak256(handleOf(borrower))` keys the borrower record | One person, one line, one loan at a time |
+| One line per handle | `keccak256(handleOf(borrower))` keys the borrower record | One handle, one line, one loan at a time |
 | The ladder | full-line on-time repayments recorded on the handle | The line climbs 1, 2, 4 USDT |
-| Consequence | a late repayment sets `frozen` on the handle | A soulbound name cannot be swapped for a clean one |
+| Consequence | a late repayment sets `frozen` on the handle | A soulbound handle cannot move to another wallet, so a frozen handle stays frozen |
 | Feed | events carry the handle; the feed shows `name.ai` only | Social proof without exposing anyone's address |
 
 Agent ID contract: [`0x60b9262456de011f7d15a54cdd8c48baaa8b022f`](https://bscscan.com/address/0x60b9262456de011f7d15a54cdd8c48baaa8b022f) (SPACE ID Agent ID, 248,109 holders on BscScan, 2026-11-21).

@@ -17,7 +17,7 @@ metadata:
 
 # Rung
 
-Rung is a contract on BNB Chain that lends USDT to Agent ID holders. Every holder starts with a 1 USDT line, interest free, due in 72 hours. Hold the loan at least a day, repay the full line on time, and your line doubles (1, 2, 4 USDT); a smaller loan, or a repayment inside the first day, keeps the line. The smallest loan is 0.1 USDT. Repaying late clears the debt and freezes that Agent ID: it cannot borrow again. The record is keyed on the Agent ID handle, so one person has one line.
+Rung is a contract on BNB Chain that lends USDT to Agent ID holders. Every holder starts with a 1 USDT line, interest free, due in 72 hours. Hold the loan at least a day, repay the full line on time, and your line doubles (1, 2, 4 USDT); a smaller loan, or a repayment inside the first day, keeps the line. The smallest loan is 0.1 USDT. Repaying late clears the debt and freezes that Agent ID: it cannot borrow again. The record is keyed on the Agent ID handle, so each handle has one line.
 
 The helper `scripts/rung.mjs` (Node 18+, no dependencies) reads the contract over public RPC and prints the exact `baw` commands. It never signs or sends anything.
 

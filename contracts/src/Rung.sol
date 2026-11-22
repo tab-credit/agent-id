@@ -20,8 +20,8 @@ interface IERC20 {
 /// Every Agent ID holder starts with a 1 USDT line. Hold your full line at least a day, repay it inside the
 /// 72 hour term and the line doubles (1, 2, 4 USDT); a smaller loan, or a repayment inside the first day, keeps
 /// the line where it is, so tiny or same-block loans cannot farm the ladder (the minimum loan is 0.1 USDT). A late repayment freezes the handle for good. The record is keyed on the holder's
-/// Agent ID handle, which is non-transferable and issued once per Binance user, so a defaulter cannot
-/// start over under a clean name and one person has one line however many wallets they run.
+/// Agent ID handle, which is non-transferable: one line per handle, and a frozen handle cannot move to
+/// another wallet. The registry's owner and signer keys decide who receives a handle; Rung trusts them.
 /// Backers fund the pool and hold shares of it. A backer's shares unlock 72 hours after their latest deposit.
 /// Backers fund loans; defaults reduce the pool; nothing in this contract promises a return.
 /// @dev No owner, no admin, no pause, no fee, no upgrade. Nobody can move pool funds except through
@@ -40,7 +40,7 @@ contract Rung {
     /// cannot be climbed in one block on borrowed funds alone.
     uint64 public constant MIN_HOLD = 24 hours;
 
-    /// One record per human: keccak256(handleOf(address)).
+    /// One record per handle: keccak256(handleOf(address)).
     struct Borrower {
         uint128 line;
         uint128 principal;
