@@ -21,7 +21,7 @@ export function Feed() {
       <header>
         <h1 className="text-4xl font-extrabold tracking-[-0.03em] md:text-5xl">Activity</h1>
         <p className="mt-2 text-soft">
-          Borrows, repayments and write-offs from the Rung contract. Handles come from the public Agent ID registry; addresses are never shown.
+          Borrows, repayments and write-offs from the Rung contract. Handles come from the public Agent ID registry; wallet addresses are never shown.
         </p>
       </header>
 
