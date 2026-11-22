@@ -4,6 +4,10 @@ pragma solidity 0.8.28;
 import {Script, console} from "forge-std/Script.sol";
 import {Rung, IAgentID, IERC20} from "../src/Rung.sol";
 
+interface IRegistrySigner {
+    function signer() external view returns (address);
+}
+
 /// forge script script/Deploy.s.sol --rpc-url bsc --account <keystore> --broadcast --verify
 /// Writes ../deployments/bsc.json and ../skill/rung/scripts/rung.json so the skill and web app pick up the address.
 contract Deploy is Script {
@@ -21,6 +25,7 @@ contract Deploy is Script {
         vm.serializeUint(obj, "deployBlock", block.number);
         vm.serializeAddress(obj, "agentId", address(AGENT_ID));
         vm.serializeAddress(obj, "usdt", address(USDT));
+        vm.serializeAddress(obj, "signer", IRegistrySigner(address(AGENT_ID)).signer());
         vm.serializeString(obj, "rpc", "https://bsc-dataseed.bnbchain.org");
         string memory json = vm.serializeAddress(obj, "rung", address(rung));
         string memory name = block.chainid == 56 ? "bsc" : vm.toString(block.chainid);

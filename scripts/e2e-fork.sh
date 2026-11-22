@@ -55,6 +55,9 @@ check "$(cast call --rpc-url $RPC $RUNG 'agentId()(address)')" "$AGENT_ID" "poin
 check "$(cast call --rpc-url $RPC $RUNG 'usdt()(address)')" "$USDT" "lends real BSC USDT $USDT"
 export RUNG_ADDRESS=$RUNG RUNG_RPC=$RPC
 
+step "launch preflight on the fresh deployment (read only)"
+RUNG_RPC=$RPC ./scripts/pilot-preflight.sh deployments/31337.json
+
 step "backer funds the pool with 300 USDT (exact approval)"
 unlock $USDT_WHALE; unlock $BACKER
 send $USDT_WHALE $USDT 'transfer(address,uint256)' $BACKER $(w 300)
@@ -232,6 +235,7 @@ check "$(echo "$REPORT" | jget adminMinted.0.address)" "$(echo $FRESH | tr A-F a
 check "$(echo "$REPORT" | jget adminMinted.0.rungStatus)" CanBorrow "report shows the minted wallet can borrow"
 check "$(echo "$REPORT" | jget signerChanges)" 0 "report: still no signer rotation"
 send $OWNER $AGENT_ID 'setSigner(address)' $KEEPER
+if RUNG_RPC=$RPC ./scripts/pilot-preflight.sh deployments/31337.json >/dev/null; then die "preflight still passes after the registry signer was rotated"; else echo "PASS: preflight fails once the registry signer is rotated away from the pinned one"; fi
 REPORT=$($CLI pilot-report --json)
 check "$(echo "$REPORT" | jget signerChanges)" 1 "report counts a signer rotation"
 
