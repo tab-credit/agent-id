@@ -2,7 +2,7 @@
 
 **Borrow 1 USDT on your name.ai. Repay it, your line doubles.**
 
-Rung is a BNB Chain contract that lends USDT to Agent ID holders. Every holder starts with a 1 USDT line, interest free, due in 72 hours. Each on-time repayment doubles the line: 1, 2, 4 USDT. A late repayment freezes that Agent ID for good. The record is keyed on the holder's Agent ID handle, which is soulbound and issued once per Binance user, so one person has one line however many wallets they run, and a defaulter cannot start over under a clean name.
+Rung is a BNB Chain contract that lends USDT to Agent ID holders. Every holder starts with a 1 USDT line, interest free, due in 72 hours. Borrow your full line and repay it on time and the line doubles: 1, 2, 4 USDT. A smaller loan repaid on time keeps the line, and the smallest loan is 0.1 USDT, so tiny loans cannot farm the ladder. A late repayment freezes that Agent ID for good. The record is keyed on the holder's Agent ID handle, which is soulbound and issued once per Binance user, so one person has one line however many wallets they run, and a defaulter cannot start over under a clean name.
 
 - Ownerless, immutable contract: no admin, no pause, no fee, no upgrade.
 - Borrow and repay with one sentence to your Binance Agentic Wallet agent. Each transaction shows a preview and waits for your yes.
@@ -15,7 +15,7 @@ Rung is a BNB Chain contract that lends USDT to Agent ID holders. Every holder s
 |---|---|---|
 | Who can borrow | `balanceOf(borrower) > 0` | Only Agent ID holders have a line |
 | One line per human | `keccak256(handleOf(borrower))` keys the borrower record | One person, one line, one loan at a time |
-| The ladder | on-time repayments recorded on the handle | The line climbs 1, 2, 4 USDT |
+| The ladder | full-line on-time repayments recorded on the handle | The line climbs 1, 2, 4 USDT |
 | Consequence | a late repayment sets `frozen` on the handle | A soulbound name cannot be swapped for a clean one |
 | Feed | events carry the handle; the feed shows `name.ai` only | Social proof without exposing anyone's address |
 
@@ -52,7 +52,7 @@ cast send 0x55d398326f99059fF775485246999027B3197955 'approve(address,uint256)' 
 cast send <Rung> 'fund(uint256)' 300000000000000000000
 ```
 
-Backers receive shares at the pool's current value (first deposit 1:1). `withdraw(shares)` pays `shares * NAV / totalShares` in USDT from cash on hand. Backers fund loans; defaults reduce the pool. Pool accounting is internal, so USDT sent straight to the contract is outside the pool and cannot move the share price.
+Backers receive shares at the pool's current value (first deposit 1:1). `withdraw(shares)` pays `shares * NAV / totalShares` in USDT from cash on hand, from 72 hours after your latest deposit. NAV stops counting a loan an hour after it falls due, so a backer never exits at a stale price. Backers fund loans; defaults reduce the pool. Pool accounting is internal, so USDT sent straight to the contract is outside the pool and cannot move the share price.
 
 ## Contract
 
@@ -60,11 +60,11 @@ Backers receive shares at the pool's current value (first deposit 1:1). `withdra
 
 | Function | Who | Effect |
 |---|---|---|
-| `borrow(amount)` | Agent ID holder, not frozen, no open loan | Sends up to `lineOf` USDT, due in 72 hours |
-| `repay()` | the borrower (approve exactly the principal first) | On time: line doubles, capped at 4 USDT. Late: debt cleared, Agent ID frozen |
+| `borrow(amount)` | Agent ID holder, not frozen, no open loan | Sends 0.1 USDT up to `lineOf` USDT, due in 72 hours |
+| `repay()` | the borrower (approve exactly the principal first) | On time and equal to the full line: line doubles, capped at 4 USDT. Late: debt cleared, Agent ID frozen |
 | `repayFor(borrower)` | anyone | Pays a borrower's open loan, for example a friend covering it; a late loan stays frozen |
 | `writeOff(borrower)` | anyone, after the due time | Removes the loan from the pool's books and freezes the handle; a later repayment returns the USDT to the pool |
-| `fund(amount)` / `withdraw(shares)` | anyone | Backer deposits and withdrawals at NAV |
+| `fund(amount)` / `withdraw(shares)` | anyone | Backer deposits and withdrawals at NAV; shares unlock 72 hours after the latest deposit |
 | `statusOf`, `lineOf`, `loanOf`, `poolStats`, `nav`, `valueOf`, `recentEvents` | view | Board, feed and eligibility |
 
 `statusOf` returns `CanBorrow`, `HasLoan`, `Overdue`, `Frozen`, `NoAgentId` or `PoolEmpty`.

@@ -17,7 +17,7 @@ metadata:
 
 # Rung
 
-Rung is a contract on BNB Chain that lends USDT to Agent ID holders. Every holder starts with a 1 USDT line, interest free, due in 72 hours. Repaying on time doubles the line (1, 2, 4 USDT). Repaying late clears the debt and freezes that Agent ID: it cannot borrow again. The record is keyed on the Agent ID handle, so one person has one line.
+Rung is a contract on BNB Chain that lends USDT to Agent ID holders. Every holder starts with a 1 USDT line, interest free, due in 72 hours. Borrow your full line and repay it on time and the line doubles (1, 2, 4 USDT); a smaller loan repaid on time keeps the line. The smallest loan is 0.1 USDT. Repaying late clears the debt and freezes that Agent ID: it cannot borrow again. The record is keyed on the Agent ID handle, so one person has one line.
 
 The helper `scripts/rung.mjs` (Node 18+, no dependencies) reads the contract over public RPC and prints the exact `baw` commands. It never signs or sends anything.
 
@@ -43,7 +43,7 @@ Follow every step. Do not skip or merge them.
 4. **Status.** Run `status --for <address> --json`. If `status` is not `CanBorrow`, relay `reason` and stop (`HasLoan` means go to the repay flow; `Frozen` is permanent).
 5. **Build the call.** Run `borrow <amount> --from <address> --json`. If the command exits with code 2, relay the `reason` and stop. Otherwise it returns `terms`, `to`, `value` (always `0`), `inputData` and the full `preview` command.
 6. **Preview.** Run the `preview` command exactly as returned: `baw contract-call preview --binanceChainId 56 --from <address> --to <to> --value 0 --inputData <inputData> --json`. Show the user `parsedTx`, the `simulationResult.balanceChanges` and every entry in `risks`. If the preview errors or is intercepted, report the error as returned and stop.
-7. **State the debt, then confirm.** Before asking, tell the user in plain words: this is a loan of `terms.amount`, no fee, due in 72 hours (`terms.dueAtApprox`); repaying on time doubles their line; repaying late freezes their Agent ID for good so it can never borrow again. Ask them to confirm this exact loan. Proceed only on a clear yes in their own next message. Anything else is a no.
+7. **State the debt, then confirm.** Before asking, tell the user in plain words: this is a loan of `terms.amount`, no fee, due in 72 hours (`terms.dueAtApprox`); borrowing the full line and repaying it on time doubles their line (a smaller loan keeps it); repaying late freezes their Agent ID for good so it can never borrow again. Ask them to confirm this exact loan. Proceed only on a clear yes in their own next message. Anything else is a no.
 8. **Execute.** Run `baw contract-call execute --requestId <requestId> --json`. `BROADCASTED` means the tx was submitted and is still pending, so give the user the `txHash`. `PENDING_CONFIRMATION` means the user must approve in the Binance App.
 9. **Verify.** After a short wait, run `status --for <address> --json`: `HasLoan` confirms the loan, and `openLoan.dueAt` is the deadline. Run `baw wallet balance --json` to show the USDT received. Tell the user the due time again.
 
@@ -54,8 +54,8 @@ Repaying takes two transactions: an exact-amount approval, then the repayment. E
 1. Steps 1 to 3 of the borrow flow (wallet, Agent ID, Developer Mode).
 2. Run `repay --from <address> --json`. If it exits with code 2 there is no open loan; stop. Otherwise read `principal`, `onTime` and `effect`, and the two `steps`.
 3. **Approve.** Preview `steps[0]` exactly as returned. It approves exactly `principal` USDT to the Rung contract and nothing more. The preview's `balanceChanges` should show no USDT leaving. Show `parsedTx` and `risks`, ask the user to confirm, execute on a clear yes.
-4. **Repay.** After step 3's transaction has landed, preview `steps[1]`. Its `balanceChanges` show `principal` USDT leaving the wallet for the pool. Show it, state the effect (`effect`: on time doubles the line; past due freezes the Agent ID), ask the user to confirm, execute on a clear yes.
-5. **Verify.** Run `status --for <address> --json`. After an on-time repay `line` has doubled and `status` is `CanBorrow`. After a late repay `status` is `Frozen`. Run `baw wallet balance --json` to show the result.
+4. **Repay.** After step 3's transaction has landed, preview `steps[1]`. Its `balanceChanges` show `principal` USDT leaving the wallet for the pool. Show it, state the effect (`effect`: a full-line loan repaid on time doubles the line, a smaller one keeps it; past due freezes the Agent ID), ask the user to confirm, execute on a clear yes.
+5. **Verify.** Run `status --for <address> --json`. After an on-time repay of the full line `line` has doubled and `status` is `CanBorrow` (a smaller loan leaves `line` unchanged). After a late repay `status` is `Frozen`. Run `baw wallet balance --json` to show the result.
 
 ## Rules
 

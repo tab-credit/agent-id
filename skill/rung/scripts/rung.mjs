@@ -10,6 +10,7 @@ const AGENT_ID = "0x60b9262456de011f7d15a54cdd8c48baaa8b022f";
 const BSC_USDT = "0x55d398326f99059ff775485246999027b3197955";
 const DECIMALS = 18n;
 const TERM_HOURS = 72;
+const MIN_BORROW = 10n ** 17n; // 0.1 USDT, Rung.MIN_BORROW
 const SEL = {
   borrow: "0xc5ebeaec",
   repay: "0x402d8883",
@@ -190,7 +191,7 @@ async function main() {
       process.exit(2);
     };
     if (status !== "CanBorrow") refuse(`${status} (${STATUS_TEXT[status]})`);
-    if (amount === 0n || amount > loan.line) refuse(`amount must be above 0 and at most your line of ${fmt(loan.line)} USDT`);
+    if (amount < MIN_BORROW || amount > loan.line) refuse(`amount must be between ${fmt(MIN_BORROW)} and your line of ${fmt(loan.line)} USDT`);
     if (amount > raw.cash) refuse(`the pool holds ${fmt(raw.cash)} USDT, less than ${amountArg}`);
     const handle = await handleOf(cfg, a.from);
     const inputData = SEL.borrow + pad(amount);
@@ -201,12 +202,14 @@ async function main() {
       fee: "none",
       dueInHours: TERM_HOURS,
       dueAtApprox: new Date(dueAt * 1000).toISOString(),
-      onTime: "repay by the due time and your line doubles (1, 2, 4 USDT)",
+      onTime: amount === loan.line
+        ? "repay by the due time and your line doubles (1, 2, 4 USDT)"
+        : `repay by the due time and your line stays at ${fmt(loan.line)} USDT: only a full-line loan repaid on time doubles it`,
       late: "repay after the due time and your Agent ID is frozen for good: no more loans",
     };
     return print(
       { address: a.from, agentId: `${handle}.ai`, status, line: fmt(loan.line), terms, to: cfg.rung, value: "0", inputData, preview },
-      `${handle}.ai can borrow ${terms.amount} (line ${fmt(loan.line)} USDT). No fee.\nDue in ${TERM_HOURS} hours (about ${when(dueAt)}). Repay on time and your line doubles. Repay late and this Agent ID is frozen for good.\nPreview it (shows the parsed tx and risks, nothing is sent):\n  ${preview}\nThen, after you confirm, run: baw contract-call execute --requestId <requestId from preview> --json`
+      `${handle}.ai can borrow ${terms.amount} (line ${fmt(loan.line)} USDT). No fee.\nDue in ${TERM_HOURS} hours (about ${when(dueAt)}). ${terms.onTime[0].toUpperCase() + terms.onTime.slice(1)}. Repay late and this Agent ID is frozen for good.\nPreview it (shows the parsed tx and risks, nothing is sent):\n  ${preview}\nThen, after you confirm, run: baw contract-call execute --requestId <requestId from preview> --json`
     );
   }
 
@@ -228,7 +231,9 @@ async function main() {
     const effect = loan.writtenOff
       ? "this loan was already written off: repaying returns the USDT to the pool; the Agent ID stays frozen"
       : onTime
-        ? `on time: your line doubles to ${fmt(loan.line * 2n > 4n * 10n ** DECIMALS ? 4n * 10n ** DECIMALS : loan.line * 2n)} USDT`
+        ? loan.principal === loan.line
+          ? `on time: your line doubles to ${fmt(loan.line * 2n > 4n * 10n ** DECIMALS ? 4n * 10n ** DECIMALS : loan.line * 2n)} USDT`
+          : `on time: your line stays at ${fmt(loan.line)} USDT (only repaying your full line doubles it)`
         : "past due: repaying clears the debt and this Agent ID stays frozen for good";
     return print(
       { address: a.from, agentId: `${handle}.ai`, principal: fmt(loan.principal), dueAt: new Date(loan.dueAt * 1000).toISOString(), onTime, effect, steps },
