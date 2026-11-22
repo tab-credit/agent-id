@@ -1,6 +1,6 @@
 # Fork tests against the live Agent ID contract
 
-Command: `cd contracts && forge test`. Forks BNB Chain mainnet via `https://bsc-mainnet.public.blastapi.io` (head block 135036085 at run time, 2026-11-22). Holders are real Agent ID addresses impersonated on the fork; USDT is the real BSC USDT contract. Reproduce with `node scripts/mutation-proof.mjs`.
+Command: `cd contracts && forge test`. Forks BNB Chain mainnet via `https://bsc-mainnet.public.blastapi.io` (head block 135036780 at run time, 2026-11-22). Holders are real Agent ID addresses impersonated on the fork; USDT is the real BSC USDT contract. Reproduce with `node scripts/mutation-proof.mjs`.
 
 ## Green
 
@@ -26,8 +26,8 @@ Ran 20 tests for test/Rung.fork.t.sol:RungForkTest
 [PASS] test_withdrawRevertsWhileCashIsOut() (gas: 721237)
 [PASS] test_writeOffAfterDueFreezesAndKeepsNavHonest() (gas: 504099)
 [PASS] test_writtenOffDebtRepaidLaterReturnsToThePool() (gas: 514200)
-Suite result: ok. 20 passed; 0 failed; 0 skipped; finished in 5.25s (19.05s CPU time)
-Ran 1 test suite in 5.25s (5.25s CPU time): 20 tests passed, 0 failed, 0 skipped (20 total tests)
+Suite result: ok. 20 passed; 0 failed; 0 skipped; finished in 5.54s (19.47s CPU time)
+Ran 1 test suite in 5.54s (5.54s CPU time): 20 tests passed, 0 failed, 0 skipped (20 total tests)
 ```
 
 ## The tests can fail
