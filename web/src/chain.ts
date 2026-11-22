@@ -9,7 +9,7 @@ export const chain =
     ? { ...bsc, rpcUrls: { default: { http: [RPC_URL] } } }
     : defineChain({
         id: CHAIN_ID,
-        name: 'Local fork',
+        name: 'Preview network',
         nativeCurrency: { name: 'BNB', symbol: 'BNB', decimals: 18 },
         rpcUrls: { default: { http: [RPC_URL] } },
         contracts: { multicall3: { address: MULTICALL3 } },

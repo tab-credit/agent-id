@@ -1,5 +1,5 @@
 // Deployment config: Vite env first, then ../deployments/<chainId>.json when it exists at build time.
-type Deployment = { rung?: string; rpc?: string; chainId?: number };
+type Deployment = { rung?: string; rpc?: string; chainId?: number; exampleBorrower?: string };
 const files = import.meta.glob('../../deployments/*.json', { eager: true, import: 'default' }) as Record<
   string,
   Deployment
@@ -9,6 +9,9 @@ export const CHAIN_ID = Number(import.meta.env.VITE_CHAIN_ID || 56);
 const dep = Object.values(files).find((d) => d.chainId === CHAIN_ID);
 
 export const RUNG = (import.meta.env.VITE_RUNG_ADDRESS || dep?.rung) as `0x${string}` | undefined;
+export const EXAMPLE_BORROWER = (import.meta.env.VITE_EXAMPLE_BORROWER ||
+  dep?.exampleBorrower ||
+  '0xDf9fADB31CbBb4674811daEBd49A7d920D37fE8D') as `0x${string}`;
 export const RPC_URL: string =
   import.meta.env.VITE_RPC_URL || (CHAIN_ID === 56 ? 'https://bsc-dataseed.bnbchain.org' : dep?.rpc || 'http://127.0.0.1:8547');
 

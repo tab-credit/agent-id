@@ -71,10 +71,10 @@ export function CopyBox({ value, label = 'Copy' }: { value: string; label?: stri
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <div className="slip p-4">
+    <div className="slip min-w-0 p-4">
       <p className="text-xs font-semibold uppercase tracking-[0.08em] text-soft">{label}</p>
-      <p className="num mt-1 text-2xl font-semibold tracking-tight">{value}</p>
-      {hint && <p className="mt-1 text-sm text-soft">{hint}</p>}
+      <p className="num mt-1 text-xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-2xl">{value}</p>
+      {hint && <p className="mt-1 text-sm text-soft [overflow-wrap:anywhere]">{hint}</p>}
     </div>
   );
 }

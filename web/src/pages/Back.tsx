@@ -4,18 +4,18 @@ import { RUNG } from '../config.ts';
 import { client, type Hex } from '../chain.ts';
 import { loadBack } from '../data.ts';
 import { connect, disconnect, ensureChain, useWallet, walletClient } from '../wallet.ts';
-import { fmtDateTime, fmtNum, fmtUsdt, isAddr, lockedMessage, lockedUntilFromError, parseAmount, timeLeft } from '../lib.ts';
+import { fmtDateTime, fmtUsdt, isAddr, lockedMessage, lockedUntilFromError, parseAmount, timeLeft } from '../lib.ts';
 import { erc20Abi, rungAbi } from '../abi.ts';
 import { useLoad } from '../hooks.ts';
 import { CardSkeleton, ErrorBox, ExplorerLink, Stamp, Stat } from '../ui.tsx';
 
 export function Back() {
   const wallet = useWallet();
-  const { data: pool } = useLoad(() => loadBack(wallet.account as Address), [wallet.account], Boolean(wallet.account && isAddr(wallet.account)));
+  const [reloadKey, setReloadKey] = useState(0);
+  const { data: pool } = useLoad(() => loadBack(wallet.account as Address), [wallet.account, reloadKey], Boolean(wallet.account && isAddr(wallet.account)));
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState<'' | 'approve' | 'fund' | 'withdraw'>('');
   const [notice, setNotice] = useState<{ tone: 'ok' | 'err'; text: string; hash?: Hex } | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
 
   const rung = RUNG as Address | undefined;
 
@@ -114,7 +114,7 @@ export function Back() {
         <ErrorBox message="No Rung contract is configured for this build." />
       ) : (
         <>
-          <PoolStats />
+          <PoolStats reloadKey={reloadKey} />
           <section className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
             <div className="slip p-6">
               <h2 className="text-xl font-semibold tracking-tight">Fund the pool</h2>
@@ -177,7 +177,7 @@ export function Back() {
   );
 }
 
-function PoolStats() {
+function PoolStats({ reloadKey }: { reloadKey: number }) {
   const { data, error, reload } = useLoad(async () => {
     const rung = RUNG as Address;
     const [stats, nav] = await Promise.all([
@@ -185,16 +185,16 @@ function PoolStats() {
       client.readContract({ address: rung, abi: rungAbi, functionName: 'nav' }),
     ]);
     return { ...stats, nav };
-  }, []);
+  }, [reloadKey]);
   if (error) return <ErrorBox message={error} onRetry={reload} />;
   if (!data) return <CardSkeleton rows={2} />;
   const d = data as unknown as { cash: bigint; outstanding: bigint; totalShares: bigint; nav: bigint };
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Stat label="Pool NAV" value={`${fmtUsdt(d.nav)} USDT`} />
       <Stat label="Cash on hand" value={`${fmtUsdt(d.cash)} USDT`} />
       <Stat label="Out in loans" value={`${fmtUsdt(d.outstanding)} USDT`} />
-      <Stat label="Total shares" value={fmtNum(d.totalShares)} hint={d.totalShares > 0n ? `1 share ≈ ${fmtUsdt((d.nav * 10n ** 18n) / d.totalShares)} USDT NAV` : 'no shares yet'} />
+      <Stat label="Total shares" value={`${fmtUsdt(d.totalShares)} shares`} hint={d.totalShares > 0n ? `1 share ≈ ${fmtUsdt((d.nav * 10n ** 18n) / d.totalShares)} USDT NAV` : 'no shares yet'} />
     </div>
   );
 }
@@ -239,7 +239,7 @@ function Position({
         <p className="mt-2 text-sm text-soft">No shares yet. The first fund mints at 1:1.</p>
       ) : (
         <div className="mt-3 space-y-2 text-sm">
-          <div className="flex justify-between"><dt className="text-soft">Shares</dt><dd className="num font-semibold">{fmtNum(data.shares)}</dd></div>
+          <div className="flex justify-between"><dt className="text-soft">Shares</dt><dd className="num font-semibold">{fmtUsdt(data.shares)} shares</dd></div>
           <div className="flex justify-between"><dt className="text-soft">Value</dt><dd className="num font-semibold">{fmtUsdt(data.value)} USDT</dd></div>
           <div className="flex justify-between">
             <dt className="text-soft">Withdraw unlocks</dt>

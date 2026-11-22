@@ -47,12 +47,13 @@ export const climbWindow = (dueAt: number) => ({
 export const LINE_CAP = 4n * 10n ** 18n;
 export const nextLine = (line: bigint) => (line * 2n > LINE_CAP ? LINE_CAP : line * 2n);
 
-export const LADDER = [
-  { line: '1', label: 'first line', note: 'every Agent ID starts here' },
-  { line: '2', label: 'second rung', note: 'one full line held a day, repaid on time' },
-  { line: '4', label: 'top rung', note: 'that, twice' },
-  { line: 'x', label: 'frozen', note: 'one late repayment ends it' },
+export const RUNGS = [
+  { units: 1n * 10n ** 18n, label: '1 USDT', note: 'first line, every Agent ID starts here', height: 25 },
+  { units: 2n * 10n ** 18n, label: '2 USDT', note: 'one full line held a day, repaid on time', height: 50 },
+  { units: 4n * 10n ** 18n, label: '4 USDT', note: 'that, twice', height: 100 },
 ] as const;
+
+export const CLIMB_RULE = 'Hold a day, repay the full line on time, climb a rung';
 
 export const isAddr = (s: string): s is `0x${string}` => isAddress(s, { strict: false });
 export const shortAddr = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`;

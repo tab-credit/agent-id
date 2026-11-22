@@ -15,7 +15,7 @@ function NetworkBadge() {
     const t = setInterval(reload, 15000);
     return () => clearInterval(t);
   }, [reload]);
-  const name = IS_BSC ? 'BNB Smart Chain' : 'Local fork';
+  const name = IS_BSC ? 'BNB Smart Chain' : 'Preview network';
   return (
     <p className="num flex items-center gap-2 text-sm" title={`Chain id ${CHAIN_ID}`}>
       <span className={`inline-block h-2 w-2 rounded-full ${error ? 'bg-stamp' : 'bg-ink'}`} aria-hidden="true" />
@@ -75,7 +75,7 @@ function Trust() {
           </div>
           <div className="flex justify-between gap-4">
             <dt className="text-soft">Source</dt>
-            <dd>{IS_BSC && RUNG ? <a className="num text-sm underline" href={`${EXPLORER}/address/${RUNG}#code`} target="_blank" rel="noopener noreferrer">BscScan code</a> : <span className="num">local fork</span>}</dd>
+            <dd>{IS_BSC && RUNG ? <a className="num text-sm underline" href={`${EXPLORER}/address/${RUNG}#code`} target="_blank" rel="noopener noreferrer">BscScan code</a> : <span className="num">preview network</span>}</dd>
           </div>
         </dl>
       </div>

@@ -1,7 +1,7 @@
 import { erc20Abi, agentIdAbi, rungAbi } from './abi.ts';
 import { client, type Address } from './chain.ts';
 import { AGENT_ID, RUNG } from './config.ts';
-import { KIND, STATUS, type KindName, type StatusName } from './lib.ts';
+import { KIND, RUNGS, STATUS, type KindName, type StatusName } from './lib.ts';
 
 export type Loan = {
   line: bigint;
@@ -13,6 +13,7 @@ export type Loan = {
 };
 
 export type FeedItem = { handle: string; kind: KindName; amount: bigint; time: number };
+export type RungHandles = { units: bigint; handles: string[] };
 
 export type Pool = {
   cash: bigint;
@@ -27,6 +28,7 @@ export type Pool = {
   totalShares: bigint;
   nav: bigint;
   feed: FeedItem[];
+  rungs: RungHandles[];
   now: number;
 };
 
@@ -78,7 +80,9 @@ async function readHandles(addrs: Address[]): Promise<Map<string, string>> {
   return new Map(uniq.map((a, i) => [a.toLowerCase(), names[i]]));
 }
 
-export async function readFeed(limit: number): Promise<FeedItem[]> {
+type ChainEvent = { who: Address; kind: number; amount: bigint; time: bigint; handle: string };
+
+async function readEvents(limit: number): Promise<ChainEvent[]> {
   const events = await client.readContract({
     address: rung(),
     abi: rungAbi,
@@ -87,11 +91,51 @@ export async function readFeed(limit: number): Promise<FeedItem[]> {
   });
   const handles = await readHandles(events.map((e) => e.who));
   return events.map((e) => ({
+    who: e.who,
+    kind: e.kind,
+    amount: e.amount,
+    time: e.time,
     handle: handles.get(e.who.toLowerCase()) ?? '',
+  }));
+}
+
+export async function readFeed(limit: number): Promise<FeedItem[]> {
+  const events = await readEvents(limit);
+  return events.map((e) => ({
+    handle: e.handle,
     kind: KIND[e.kind] ?? 'Borrowed',
     amount: e.amount,
     time: Number(e.time),
   }));
+}
+
+async function readRungs(events: ChainEvent[]): Promise<RungHandles[]> {
+  const seen = new Set<string>();
+  const actors = events.filter((e) => {
+    const key = e.who.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return Boolean(e.handle);
+  });
+  const placed = await Promise.all(
+    actors.map(async (e) => {
+      const [line, statusIdx] = await Promise.all([
+        client.readContract({ address: rung(), abi: rungAbi, functionName: 'lineOf', args: [e.who] }),
+        client.readContract({ address: rung(), abi: rungAbi, functionName: 'statusOf', args: [e.who] }),
+      ]);
+      const status = STATUS[Number(statusIdx)] ?? 'PoolEmpty';
+      if (line === 0n || status === 'Frozen' || status === 'NoAgentId') return undefined;
+      return { units: line, handle: e.handle };
+    }),
+  );
+  const byLine = new Map<bigint, string[]>();
+  for (const item of placed) {
+    if (!item) continue;
+    const list = byLine.get(item.units) ?? [];
+    if (!list.includes(item.handle)) list.push(item.handle);
+    byLine.set(item.units, list);
+  }
+  return RUNGS.map((r) => ({ units: r.units, handles: byLine.get(r.units) ?? [] }));
 }
 
 export type FeedPage = { events: FeedItem[]; now: number; total: number };
@@ -106,12 +150,19 @@ export async function loadFeed(limit: number): Promise<FeedPage> {
 }
 
 export async function loadPool(feedLimit = 8): Promise<Pool> {
-  const [stats, nav, feed, head] = await Promise.all([
+  const [stats, nav, events, head] = await Promise.all([
     client.readContract({ address: rung(), abi: rungAbi, functionName: 'poolStats' }),
     client.readContract({ address: rung(), abi: rungAbi, functionName: 'nav' }),
-    readFeed(feedLimit),
+    readEvents(Math.max(feedLimit, 50)),
     client.getBlock(),
   ]);
+  const feed: FeedItem[] = events.slice(0, feedLimit).map((e) => ({
+    handle: e.handle,
+    kind: KIND[e.kind] ?? 'Borrowed',
+    amount: e.amount,
+    time: Number(e.time),
+  }));
+  const rungs = await readRungs(events);
   return {
     cash: stats.cash,
     outstanding: stats.outstanding,
@@ -125,6 +176,7 @@ export async function loadPool(feedLimit = 8): Promise<Pool> {
     totalShares: stats.totalShares,
     nav,
     feed,
+    rungs,
     now: Number(head.timestamp),
   };
 }
