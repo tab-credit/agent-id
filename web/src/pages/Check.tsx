@@ -1,6 +1,6 @@
 import { useLoad } from '../hooks.ts';
 import { isAddr } from '../lib.ts';
-import { borrowPrompt, fmtUsdt, fmtNum, nextLine, repayPrompt, rungCommand, STATUS_LABEL, STATUS_TEXT, timeLeft } from '../lib.ts';
+import { borrowPrompt, climbWindow, fmtDateTime, fmtUsdt, fmtNum, nextLine, repayPrompt, rungCommand, STATUS_LABEL, STATUS_TEXT, timeLeft } from '../lib.ts';
 import { loadCheck } from '../data.ts';
 import type { Address } from '../chain.ts';
 import { CardSkeleton, CopyBox, Empty, ErrorBox, Stamp } from '../ui.tsx';
@@ -83,6 +83,11 @@ function Result({ addr }: { addr: Address }) {
               <dd className="num text-2xl font-semibold">{loan.dueAt ? timeLeft(loan.dueAt, Math.floor(Date.now() / 1000)) : '-'}</dd>
             </div>
           </dl>
+          {status === 'HasLoan' && loan.dueAt > 0 && (
+            <p className="mt-3 text-sm text-soft">
+              Climbs if repaid after {fmtDateTime(climbWindow(loan.dueAt).after)} and before {fmtDateTime(climbWindow(loan.dueAt).before)}.
+            </p>
+          )}
           {loan.writtenOff && <p className="mt-3 text-sm text-stamp font-semibold">This loan was already written off. Repaying returns the USDT to the pool; the Agent ID stays frozen.</p>}
           <div className="mt-5">
             <p className="label">Repay through your agent</p>
@@ -96,8 +101,8 @@ function Result({ addr }: { addr: Address }) {
         <section className="slip p-6" aria-labelledby="borrow-h">
           <h2 id="borrow-h" className="text-xl font-semibold tracking-tight">Borrow on this line</h2>
           <p className="mt-2 text-soft">
-            Up to {fmtUsdt(loan.line)} USDT, no fee, due in 72 hours. Repay on time and the line doubles to{' '}
-            {fmtUsdt(nextLine(loan.line))} USDT.
+            Borrow {fmtUsdt(loan.line)} USDT or less, no fee, due in 72 hours, minimum 0.1 USDT. To climb, borrow the
+            full line, hold it at least a day and repay on time: the line doubles to {fmtUsdt(nextLine(loan.line))} USDT.
           </p>
           <div className="mt-5">
             <p className="label">Ask your agent</p>

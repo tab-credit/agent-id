@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ago, borrowPrompt, fmtUsdt, isAddr, nextLine, parseAmount, repayPrompt, rungCommand, STATUS, timeLeft } from './lib.ts';
+import { ago, borrowPrompt, climbWindow, fmtUsdt, isAddr, nextLine, parseAmount, repayPrompt, rungCommand, STATUS, timeLeft } from './lib.ts';
 
 test('status names mirror the contract enum order', () => {
   assert.deepEqual([...STATUS], ['CanBorrow', 'HasLoan', 'Overdue', 'Frozen', 'NoAgentId', 'PoolEmpty']);
@@ -59,4 +59,11 @@ test('agent prompts and CLI commands are exact', () => {
   assert.equal(borrowPrompt(addr), `Use the rung skill to check my credit line and borrow USDT on BNB Chain for wallet ${addr}`);
   assert.equal(repayPrompt(addr), `Use the rung skill to repay my Rung loan on BNB Chain for wallet ${addr}`);
   assert.equal(rungCommand('borrow 1 --from 0xabc'), 'node skill/rung/scripts/rung.mjs borrow 1 --from 0xabc');
+});
+
+test('climbWindow opens 24h after borrow and closes at the due time', () => {
+  const dueAt = 1_000_000 + 72 * 3600;
+  const w = climbWindow(dueAt);
+  assert.equal(w.after, dueAt - 48 * 3600);
+  assert.equal(w.before, dueAt);
 });

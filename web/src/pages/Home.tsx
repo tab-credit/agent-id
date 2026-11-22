@@ -17,7 +17,7 @@ export function Home({ addr }: { addr: string }) {
             Borrow 1 USDT on your name.ai.
           </h1>
           <p className="mt-5 max-w-xl text-lg text-soft">
-            Repay it, your line doubles. One, two, four USDT, no fee, due in 72 hours. Repay late and that Agent ID is frozen for good.
+            Borrow your full line, hold it a day, repay on time, your line doubles. One, two, four USDT, no fee, due in 72 hours. Repay late and that Agent ID is frozen for good.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <a className="btn" href={href('/check')}>
@@ -112,13 +112,13 @@ export function Home({ addr }: { addr: string }) {
           <div>
             <Stamp>Borrow</Stamp>
             <p className="mt-3 text-soft">
-              Your agent runs the rung skill, previews the exact transaction and sends it through the Binance Agentic Wallet. The USDT lands in the same wallet.
+              Your agent runs the rung skill, previews the exact transaction and sends it through the Binance Agentic Wallet. Loans start at 0.1 USDT; the USDT lands in the same wallet.
             </p>
           </div>
           <div>
             <Stamp>Repay</Stamp>
             <p className="mt-3 text-soft">
-              Repay the principal within 72 hours and your line doubles, up to 4 USDT. The approval is exact, never unlimited.
+              Hold the full line at least a day, repay it within 72 hours and your line doubles, up to 4 USDT. The approval is exact, never unlimited.
             </p>
           </div>
           <div>

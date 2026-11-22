@@ -1,4 +1,5 @@
-import { formatUnits, isAddress, parseUnits } from 'viem';
+import { decodeErrorResult, formatUnits, isAddress, parseUnits, type Hex } from 'viem';
+import { rungAbi } from './abi.ts';
 
 // Mirrors Rung.Status order in contracts/src/Rung.sol.
 export const STATUS = ['CanBorrow', 'HasLoan', 'Overdue', 'Frozen', 'NoAgentId', 'PoolEmpty'] as const;
@@ -14,8 +15,8 @@ export const STATUS_LABEL: Record<StatusName, string> = {
 };
 
 export const STATUS_TEXT: Record<StatusName, string> = {
-  CanBorrow: 'This Agent ID can borrow now. Repay on time and the line doubles.',
-  HasLoan: 'A loan is open on this Agent ID. Repay it before the deadline.',
+  CanBorrow: 'This Agent ID can borrow now. Borrow your full line, hold it at least a day, repay on time and the line doubles.',
+  HasLoan: 'A loan is open on this Agent ID. Repay the full line on time after holding it a day to double it.',
   Overdue: 'The loan is past its deadline. Repay now to clear the debt; the Agent ID is frozen either way.',
   Frozen: 'This Agent ID is frozen for good. A late repayment freezes the handle permanently.',
   NoAgentId: 'This address holds no Agent ID. Claim one in the Binance App under Wallet, then Agent ID.',
@@ -33,13 +34,23 @@ export const KIND_LABEL: Record<KindName, string> = {
   WrittenOff: 'written off',
 };
 
+// Mirrors Rung.TERM (72 hours) and Rung.MIN_HOLD (24 hours) in contracts/src/Rung.sol.
+export const TERM_SECONDS = 72 * 3600;
+export const MIN_HOLD_SECONDS = 24 * 3600;
+
+/** The repayment window that climbs the ladder: borrowedAt (= dueAt - TERM) + MIN_HOLD, through dueAt. */
+export const climbWindow = (dueAt: number) => ({
+  after: dueAt - TERM_SECONDS + MIN_HOLD_SECONDS,
+  before: dueAt,
+});
+
 export const LINE_CAP = 4n * 10n ** 18n;
 export const nextLine = (line: bigint) => (line * 2n > LINE_CAP ? LINE_CAP : line * 2n);
 
 export const LADDER = [
   { line: '1', label: 'first line', note: 'every Agent ID starts here' },
-  { line: '2', label: 'second rung', note: 'one on-time repayment' },
-  { line: '4', label: 'top rung', note: 'two on-time repayments' },
+  { line: '2', label: 'second rung', note: 'one full line held a day, repaid on time' },
+  { line: '4', label: 'top rung', note: 'that, twice' },
   { line: 'x', label: 'frozen', note: 'one late repayment ends it' },
 ] as const;
 
@@ -76,6 +87,16 @@ export function timeLeft(dueAt: number, now: number): string {
   return `${Math.max(1, m)}m left`;
 }
 
+export function fmtDateTime(ts: number): string {
+  return new Date(ts * 1000).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
 export function ago(time: number, now: number): string {
   const s = Math.max(0, now - time);
   if (s < 90) return 'just now';
@@ -93,3 +114,25 @@ export const repayPrompt = (address: string) =>
 
 /** CLI commands from the rung skill, shown for users who run it by hand. */
 export const rungCommand = (cmd: string) => `node skill/rung/scripts/rung.mjs ${cmd}`;
+
+/** Walks a viem error chain for a Rung Locked(uint256) revert and returns the unlock timestamp. */
+export function lockedUntilFromError(e: unknown): bigint | undefined {
+  let cur: unknown = e;
+  for (let i = 0; i < 8 && cur && typeof cur === 'object'; i++) {
+    const err = cur as { errorName?: string; args?: unknown[]; data?: unknown; cause?: unknown };
+    if (err.errorName === 'Locked' && typeof err.args?.[0] === 'bigint') return err.args[0];
+    if (typeof err.data === 'string' && (err.data as string).startsWith('0x') && (err.data as string).length > 10) {
+      try {
+        const d = decodeErrorResult({ abi: rungAbi, data: err.data as Hex });
+        if (d.errorName === 'Locked') return d.args?.[0] as bigint;
+      } catch {
+        /* not a Rung revert payload */
+      }
+    }
+    cur = err.cause;
+  }
+  return undefined;
+}
+
+export const lockedMessage = (until: bigint) =>
+  `Withdrawals unlock at ${fmtDateTime(Number(until))}. Backer shares stay locked for 72 hours after each fund.`;

@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import type { Address } from 'viem';
+import { encodeFunctionData, type Address } from 'viem';
 import { RUNG } from '../config.ts';
 import { client, type Hex } from '../chain.ts';
 import { loadBack } from '../data.ts';
 import { connect, disconnect, ensureChain, useWallet, walletClient } from '../wallet.ts';
-import { fmtNum, fmtUsdt, isAddr, parseAmount, timeLeft } from '../lib.ts';
+import { fmtDateTime, fmtNum, fmtUsdt, isAddr, lockedMessage, lockedUntilFromError, parseAmount, timeLeft } from '../lib.ts';
 import { erc20Abi, rungAbi } from '../abi.ts';
 import { useLoad } from '../hooks.ts';
 import { CardSkeleton, ErrorBox, ExplorerLink, Stamp, Stat } from '../ui.tsx';
@@ -19,7 +19,7 @@ export function Back() {
 
   const rung = RUNG as Address | undefined;
 
-  const run = async (kind: 'approve' | 'fund' | 'withdraw', fn: () => Promise<Hex>) => {
+  const run = async (kind: 'approve' | 'fund' | 'withdraw', fn: () => Promise<Hex>, replay?: { to: Address; data: Hex }) => {
     if (!wallet.account || !rung) return;
     setBusy(kind);
     setNotice(null);
@@ -33,10 +33,20 @@ export function Back() {
         setAmount('');
         setReloadKey((k) => k + 1);
       } else {
-        setNotice({ tone: 'err', text: 'The transaction reverted.', hash });
+        let text = 'The transaction reverted.';
+        if (replay) {
+          try {
+            await client.call({ to: replay.to, data: replay.data, account: wallet.account });
+          } catch (e2) {
+            const until = lockedUntilFromError(e2);
+            if (until !== undefined) text = lockedMessage(until);
+          }
+        }
+        setNotice({ tone: 'err', text, hash });
       }
     } catch (e) {
-      setNotice({ tone: 'err', text: e instanceof Error ? e.message : String(e) });
+      const until = lockedUntilFromError(e);
+      setNotice({ tone: 'err', text: until !== undefined ? lockedMessage(until) : e instanceof Error ? e.message : String(e) });
     } finally {
       setBusy('');
     }
@@ -75,13 +85,17 @@ export function Back() {
 
   const withdraw = async (burn: bigint) => {
     if (!rung) return;
-    await run('withdraw', () =>
-      walletClient().writeContract({
-        address: rung,
-        abi: rungAbi,
-        functionName: 'withdraw',
-        args: [burn],
-      }),
+    const data = encodeFunctionData({ abi: rungAbi, functionName: 'withdraw', args: [burn] });
+    await run(
+      'withdraw',
+      () =>
+        walletClient().writeContract({
+          address: rung,
+          abi: rungAbi,
+          functionName: 'withdraw',
+          args: [burn],
+        }),
+      { to: rung, data },
     );
   };
 
@@ -91,8 +105,8 @@ export function Back() {
         <Stamp>Back the pool</Stamp>
         <h1 className="mt-3 text-4xl font-extrabold tracking-[-0.03em] md:text-5xl">Lend to the ladder</h1>
         <p className="mt-3 text-soft">
-          Backers deposit USDT and receive shares priced on the pool's NAV. The pool funds 1 USDT credit lines for Agent IDs;
-          every on-time repayment doubles the next line. Defaults come out of NAV, so this is real exposure, not a donation.
+          Backers deposit USDT and receive shares priced on the pool's NAV. The pool funds credit lines for Agent IDs;
+          a full line held at least a day and repaid on time doubles the next line. Defaults come out of NAV, so this is real exposure, not a donation.
         </p>
       </header>
 
@@ -228,9 +242,9 @@ function Position({
           <div className="flex justify-between"><dt className="text-soft">Shares</dt><dd className="num font-semibold">{fmtNum(data.shares)}</dd></div>
           <div className="flex justify-between"><dt className="text-soft">Value</dt><dd className="num font-semibold">{fmtUsdt(data.value)} USDT</dd></div>
           <div className="flex justify-between">
-            <dt className="text-soft">Withdrawable</dt>
+            <dt className="text-soft">Withdraw unlocks</dt>
             <dd className="num font-semibold">
-              {data.now < data.locked ? timeLeft(data.locked, data.now) : 'now'}
+              {data.now < data.locked ? `${timeLeft(data.locked, data.now)} · ${fmtDateTime(data.locked)}` : 'now'}
             </dd>
           </div>
           {data.now >= data.locked && data.shares > 0n && (
@@ -238,7 +252,7 @@ function Position({
               {busy === 'withdraw' ? 'Withdrawing...' : 'Withdraw all shares'}
             </button>
           )}
-          <p className="text-xs text-soft">Withdraw burns shares for their NAV value in USDT, paid from pool cash. Locked 72 hours after your latest fund.</p>
+          <p className="text-xs text-soft">Withdraw burns shares for their NAV value in USDT, paid from pool cash. Every fund re-locks withdrawals for 72 hours.</p>
         </div>
       )}
     </div>

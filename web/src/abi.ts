@@ -1,6 +1,11 @@
 import { parseAbi } from 'viem';
 
 export const rungAbi = parseAbi([
+  'function FIRST_LINE() view returns (uint128)',
+  'function MAX_LINE() view returns (uint128)',
+  'function MIN_BORROW() view returns (uint128)',
+  'function MIN_HOLD() view returns (uint64)',
+  'function TERM() view returns (uint64)',
   'function agentId() view returns (address)',
   'function usdt() view returns (address)',
   'function cash() view returns (uint256)',
@@ -15,6 +20,10 @@ export const rungAbi = parseAbi([
   'function totalShares() view returns (uint256)',
   'function shares(address backer) view returns (uint256)',
   'function lockedUntil(address backer) view returns (uint64)',
+  'function borrow(uint256 amount)',
+  'function repay()',
+  'function repayFor(address borrower)',
+  'function writeOff(address borrower)',
   'function fund(uint256 amount) returns (uint256 minted)',
   'function withdraw(uint256 burn) returns (uint256 amount)',
   'function nav() view returns (uint256)',
@@ -34,6 +43,7 @@ export const rungAbi = parseAbi([
   'error BadAmount()',
   'error PoolShort(uint256 cash)',
   'error NoLoan()',
+  'error Locked(uint256 until)',
   'error NotOverdue()',
   'error Illiquid(uint256 needed, uint256 cash)',
   'error TransferFailed()',
