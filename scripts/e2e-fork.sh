@@ -236,3 +236,5 @@ REPORT=$($CLI pilot-report --json)
 check "$(echo "$REPORT" | jget signerChanges)" 1 "report counts a signer rotation"
 
 echo; echo "E2E PASS"
+# KEEP_END=1 leaves the fork running in its final state (A overdue, B frozen) for scripts/e2e-web.sh
+if [ "${KEEP_END:-0}" = "1" ]; then echo "RUNG_ADDRESS=$RUNG"; echo "FORK_READY $RPC"; wait $ANVIL; fi

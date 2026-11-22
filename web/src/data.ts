@@ -39,6 +39,7 @@ export type CheckResult = {
   statusIdx: number;
   loan: Loan;
   cash: bigint;
+  now: number;
 };
 
 export type BackState = {
@@ -182,11 +183,12 @@ export async function loadPool(feedLimit = 8): Promise<Pool> {
 }
 
 export async function loadCheck(addr: Address): Promise<CheckResult> {
-  const [statusIdx, loan, handle, cash] = await Promise.all([
+  const [statusIdx, loan, handle, cash, head] = await Promise.all([
     client.readContract({ address: rung(), abi: rungAbi, functionName: 'statusOf', args: [addr] }),
     client.readContract({ address: rung(), abi: rungAbi, functionName: 'loanOf', args: [addr] }),
     handleOf(addr),
     client.readContract({ address: rung(), abi: rungAbi, functionName: 'cash' }),
+    client.getBlock(),
   ]);
   return {
     address: addr,
@@ -202,6 +204,7 @@ export async function loadCheck(addr: Address): Promise<CheckResult> {
       writtenOff: loan.writtenOff,
     },
     cash,
+    now: Number(head.timestamp),
   };
 }
 

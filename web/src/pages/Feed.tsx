@@ -34,7 +34,7 @@ export function Feed() {
           <ol className="slip divide-y divide-rule">
             {data.events.map((e, i) => (
               <li key={`${e.time}-${e.handle}-${i}`} className="flex items-baseline justify-between gap-4 px-5 py-3">
-                <span className="min-w-0">
+                <span className="min-w-0 [overflow-wrap:anywhere]">
                   <span className="font-semibold">{e.handle ? `${e.handle}.ai` : 'an Agent ID'}</span>{' '}
                   <span className={e.kind === 'RepaidOnTime' ? 'font-semibold text-good' : 'text-soft'}>{KIND[e.kind] ?? e.kind.toLowerCase()}</span>
                 </span>

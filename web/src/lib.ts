@@ -1,4 +1,4 @@
-import { decodeErrorResult, formatUnits, isAddress, parseUnits, type Hex } from 'viem';
+import { decodeErrorResult, isAddress, parseUnits, type Hex } from 'viem';
 import { rungAbi } from './abi.ts';
 
 // Mirrors Rung.Status order in contracts/src/Rung.sol.
@@ -60,9 +60,12 @@ export const shortAddr = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`;
 
 /** USDT on BSC has 18 decimals; Rung uses 18-decimal wei everywhere. */
 export const fmtUsdt = (v: bigint) => {
-  const s = formatUnits(v, 18);
-  if (!s.includes('.')) return s;
-  return s.replace(/\.?0+$/, '') || '0';
+  const neg = v < 0n;
+  const q = (neg ? -v : v) / 10n ** 14n;
+  const whole = q / 10_000n;
+  const frac = q % 10_000n;
+  const f = frac === 0n ? '' : `.${frac.toString().padStart(4, '0').replace(/0+$/, '')}`;
+  return `${neg ? '-' : ''}${whole.toString()}${f}`;
 };
 
 export const fmtNum = (n: number | bigint) => Number(n).toLocaleString('en-US');
@@ -88,14 +91,15 @@ export function timeLeft(dueAt: number, now: number): string {
   return `${Math.max(1, m)}m left`;
 }
 
+const dateTimeFmt = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
 export function fmtDateTime(ts: number): string {
-  return new Date(ts * 1000).toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+  return dateTimeFmt.format(ts * 1000);
 }
 
 export function ago(time: number, now: number): string {

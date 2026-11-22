@@ -24,7 +24,7 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
   return (
     <div role="alert" className="slip border-l-4 border-l-stamp p-4 text-sm">
       <span className="font-semibold text-stamp">Something went wrong. </span>
-      <span className="text-soft">{message}</span>
+      <span className="text-soft [overflow-wrap:anywhere]">{message}</span>
       {onRetry && (
         <button type="button" className="btn-ghost ml-3" onClick={onRetry}>
           Retry
@@ -57,7 +57,7 @@ export function CardSkeleton({ rows = 3 }: { rows?: number }) {
 export function CopyBox({ value, label = 'Copy' }: { value: string; label?: string }) {
   return (
     <div className="flex items-stretch gap-0 overflow-hidden rounded-[4px] shadow-[inset_0_0_0_1px_var(--color-rule)]">
-      <code className="num min-w-0 flex-1 overflow-x-auto bg-sunk px-3 py-2.5 text-[13px] leading-relaxed">{value}</code>
+      <code className="num min-w-0 flex-1 overflow-x-auto whitespace-pre-wrap bg-sunk px-3 py-2.5 text-[13px] leading-relaxed [overflow-wrap:anywhere]">{value}</code>
       <button
         type="button"
         className="shrink-0 border-l border-rule bg-slip px-3 text-sm font-semibold hover:bg-paper"

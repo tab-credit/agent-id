@@ -20,6 +20,7 @@
 
 @layer base {
   html {
+    overflow-x: clip;
     background: var(--color-paper);
     color: var(--color-ink);
     font-family: var(--font-display);

@@ -104,9 +104,8 @@ function Result({ addr }: { addr: Address }) {
       </div>
     );
 
-  const { status, loan, handle, cash } = data;
+  const { status, loan, handle, cash, now: nowSec } = data;
   const name = handle ? `${handle}.ai` : shortAddr(addr);
-  const nowSec = Math.floor(Date.now() / 1000);
   const dueSoon = status === 'HasLoan' && loan.dueAt > nowSec && loan.dueAt - nowSec <= MIN_HOLD_SECONDS;
 
   return (
@@ -116,7 +115,7 @@ function Result({ addr }: { addr: Address }) {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
               <p className="text-sm font-semibold uppercase tracking-[0.08em] text-soft">Credit check</p>
-              <h2 className="mt-2 break-words text-3xl font-extrabold tracking-[-0.03em] md:text-4xl">{name}</h2>
+              <h2 className="mt-2 break-all text-3xl font-extrabold tracking-[-0.03em] md:text-4xl">{name}</h2>
               <p className="num mt-2 break-all text-sm text-soft">{addr}</p>
             </div>
             <Stamp tone={status === 'Frozen' || status === 'Overdue' ? 'red' : status === 'CanBorrow' ? 'plain' : 'ink'}>
@@ -213,7 +212,7 @@ function Result({ addr }: { addr: Address }) {
           {status === 'Frozen' && (
             <section className="slip p-6 md:col-span-2">
               <p className="text-soft">
-                Frozen is permanent by design. The handle, not the wallet, carries the record, so a new wallet cannot reset it.
+                Frozen is permanent. The record belongs to the handle, and the handle cannot move to another wallet.
               </p>
             </section>
           )}

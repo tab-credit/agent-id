@@ -173,7 +173,8 @@ async function main() {
   const print = (obj, text) => process.stdout.write((json ? JSON.stringify(obj, null, 2) : text) + "\n");
   if (!cmd || cmd === "help" || a.help) return print({ usage: USAGE }, USAGE);
   const cfg = config();
-  const now = Math.floor(Date.now() / 1000);
+  // chain time, not the machine clock: deadlines are block timestamps, and a lagging or forked RPC disagrees with the wall clock
+  const now = cmd === "help" ? 0 : parseInt((await rpc(cfg.rpc, "eth_getBlockByNumber", ["latest", false])).timestamp, 16);
 
   if (cmd === "status") {
     if (typeof a.for !== "string") fail(USAGE);

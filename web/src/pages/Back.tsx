@@ -126,7 +126,7 @@ export function Back() {
               ) : (
                 <div className="mt-4 space-y-4">
                   <p className="text-sm text-soft">
-                    Connected: <span className="num">{wallet.account}</span>
+                    Connected: <span className="num [overflow-wrap:anywhere]">{wallet.account}</span>
                   </p>
                   <label className="block">
                     <span className="label">Amount (USDT)</span>

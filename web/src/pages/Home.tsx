@@ -123,7 +123,7 @@ export function Home({ addr }: { addr: string }) {
           <ul className="slip divide-y divide-rule">
             {pool.feed.map((f, i) => (
               <li key={i} className="flex items-baseline justify-between gap-4 px-5 py-3">
-                <span className="min-w-0 font-semibold">
+                <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">
                   {f.handle ? `${f.handle}.ai` : 'an Agent ID'}{' '}
                   <span className={f.kind === 'RepaidOnTime' ? 'font-semibold text-good' : 'font-normal text-soft'}>{f.kind === 'WrittenOff' ? 'was written off' : f.kind === 'Borrowed' ? 'borrowed' : f.kind === 'RepaidLate' ? 'repaid late' : 'repaid on time'}</span>
                 </span>

@@ -18,7 +18,8 @@ test('fmtUsdt trims trailing zeros', () => {
   assert.equal(fmtUsdt(10n ** 18n), '1');
   assert.equal(fmtUsdt(1500000000000000000n), '1.5');
   assert.equal(fmtUsdt(0n), '0');
-  assert.equal(fmtUsdt(1234567890123456789n), '1.234567890123456789');
+  assert.equal(fmtUsdt(1234567890123456789n), '1.2345');
+  assert.equal(fmtUsdt(297000000000000000001n), '297');
 });
 
 test('parseAmount respects decimals and rejects zero', () => {
