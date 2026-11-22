@@ -199,4 +199,19 @@ check "$(delta $U0 $(usdt $BACKER2))" "$WANT" "backer exits all shares and recei
 check "$(rung 'shares(address)(uint256)' $BACKER2)" 0 "backer holds no shares after the exit"
 check "$(node -e "const d=BigInt('$WANT');console.log(d>14000000000000000000n&&d<=15000000000000000000n)")" true "payout is at most the 15 USDT funded and within 1 USDT of it: shares were bought at the post-loss price"
 
+step "pilot report (CLI, read only): the numbers the pilot's kill-shot decision reads"
+export RUNG_DEPLOY_BLOCK=$(node -e "console.log(require('$ROOT/deployments/31337.json').deployBlock)")
+$CLI pilot-report
+REPORT=$($CLI pilot-report --json)
+check "$(echo "$REPORT" | jget loansIssued)" 3 "report: 3 loans issued (A 1, A 2, B 1)"
+check "$(echo "$REPORT" | jget totalBorrowed)" 4 "report: 4 USDT borrowed in total"
+check "$(echo "$REPORT" | jget repaidOnTime)" 1 "report: 1 loan repaid on time"
+check "$(echo "$REPORT" | jget onTimeRatePercent)" 33.3 "report: on-time repay rate 33.3 percent (1 of 3)"
+check "$(echo "$REPORT" | jget meetsBar)" true "report: clears the 30 percent pilot bar"
+check "$(echo "$REPORT" | jget writtenOffCount)" 1 "report: 1 written off (holder B)"
+check "$(echo "$REPORT" | jget writtenOffUsdt)" 1 "report: 1 USDT written off"
+check "$(echo "$REPORT" | jget nav | cut -c1-3)" 297 "report: NAV 297 USDT"
+check "$(echo "$REPORT" | jget ownerMinted.length)" 0 "report: no Registered event from the Agent ID owner key since the deploy"
+check "$(echo "$REPORT" | jget ownerKey | tr A-F a-f)" "$(cast call --rpc-url $RPC $AGENT_ID 'owner()(address)' | tr A-F a-f)" "report reads the live Agent ID owner key"
+
 echo; echo "E2E PASS"

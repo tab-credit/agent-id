@@ -5,6 +5,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { onTimeRate, verdict, ownerMint } from "./pilot.mjs";
 
 const AGENT_ID = "0x60b9262456de011f7d15a54cdd8c48baaa8b022f";
 const BSC_USDT = "0x55d398326f99059ff775485246999027b3197955";
@@ -23,7 +24,11 @@ const SEL = {
   nav: "0xc1590cd7",
   handleOf: "0xc50a1514",
   approve: "0x095ea7b3",
+  owner: "0x8da5cb5b",
 };
+// Registered(bytes32 indexed handleHash, address indexed owner, string handle) on the Agent ID contract
+const REGISTERED_TOPIC = "0x663d34a86c6277aafbd5c6912c96cc5df091e6702ea3ea91b8f378adcbd8a5e5";
+const LOG_CHUNK = 5000; // public BSC RPCs cap eth_getLogs ranges
 const STATUS = ["CanBorrow", "HasLoan", "Overdue", "Frozen", "NoAgentId", "PoolEmpty"];
 const STATUS_TEXT = {
   CanBorrow: "you can borrow up to your line",
@@ -42,8 +47,9 @@ function config() {
   const dep = file ? JSON.parse(readFileSync(file, "utf8")) : {};
   const rung = process.env.RUNG_ADDRESS || dep.rung;
   const rpc = process.env.RUNG_RPC || dep.rpc || "https://bsc-dataseed.bnbchain.org";
+  const deployBlock = Number(process.env.RUNG_DEPLOY_BLOCK || dep.deployBlock || 0) || null;
   if (!rung) fail("No Rung address: set RUNG_ADDRESS, or deploy (writes scripts/rung.json and deployments/bsc.json).");
-  return { rung: rung.toLowerCase(), usdt: (process.env.RUNG_USDT || dep.usdt || BSC_USDT).toLowerCase(), rpc, chainId: dep.chainId || 56 };
+  return { rung: rung.toLowerCase(), usdt: (process.env.RUNG_USDT || dep.usdt || BSC_USDT).toLowerCase(), rpc, chainId: dep.chainId || 56, deployBlock };
 }
 
 function fail(msg, code = 1) {
@@ -64,6 +70,13 @@ function decodeString(hex, offsetBytes) {
   const start = 2 + offsetBytes * 2;
   const len = Number(BigInt("0x" + hex.slice(start, start + 64)));
   return Buffer.from(hex.slice(start + 64, start + 64 + len * 2), "hex").toString("utf8");
+}
+
+async function rpc(url, method, params) {
+  const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  const j = await res.json();
+  if (j.error) throw new Error(`${method} failed: ${j.error.message}`);
+  return j.result;
 }
 
 async function call(rpc, to, data) {
@@ -148,6 +161,7 @@ const USAGE = `rung <command>
   repay --from <address>             print the two baw contract-calls: exact USDT approve, then repay
   pool                               pool cash, loans out, borrowers, repaid on time
   feed [--limit N]                   latest activity by Agent ID handle
+  pilot-report [--from-block N] [--log-rpc URL]  loans, on-time rate vs the 30% bar, write-offs, NAV, and Registered events minted by the Agent ID owner key since the Rung deploy block
 
   add --json to any command for machine-readable output
   env: RUNG_ADDRESS, RUNG_RPC override deployments/bsc.json`;
@@ -281,6 +295,52 @@ async function main() {
       });
     }
     return print({ events }, events.map((e) => `${e.time}  ${e.agentId} ${e.kind} ${e.amount} USDT`).join("\n") || "No activity yet.");
+  }
+
+  if (cmd === "pilot-report") {
+    const { raw, nav } = await stats(cfg);
+    const fromBlock = Number(a["from-block"]) || (cfg.deployBlock && cfg.deployBlock + 1);
+    if (!fromBlock) fail("pilot-report needs the Rung deploy block: set deployBlock in rung.json or RUNG_DEPLOY_BLOCK (scans from the block after it), or pass --from-block N.");
+    const logRpc = typeof a["log-rpc"] === "string" ? a["log-rpc"] : cfg.rpc;
+    const head = parseInt(await rpc(cfg.rpc, "eth_blockNumber", []), 16);
+    const owner = addr(word(await call(cfg.rpc, AGENT_ID, SEL.owner), 0));
+    const minted = [];
+    for (let from = fromBlock; from <= head; from += LOG_CHUNK) {
+      const logs = await rpc(logRpc, "eth_getLogs", [{ address: AGENT_ID, topics: [REGISTERED_TOPIC], fromBlock: "0x" + from.toString(16), toBlock: "0x" + Math.min(from + LOG_CHUNK - 1, head).toString(16) }]);
+      for (const log of logs) {
+        const tx = await rpc(logRpc, "eth_getTransactionByHash", [log.transactionHash]);
+        const m = ownerMint(log, tx.from, owner);
+        if (m) minted.push({ block: m.block, address: m.address, agentId: `${m.handle}.ai`, rungStatus: await statusOf(cfg, m.address) });
+      }
+    }
+    const rate = onTimeRate(raw.repaidOnTime, raw.loans);
+    const out = {
+      rung: cfg.rung,
+      head,
+      loansIssued: Number(raw.loans),
+      totalBorrowed: fmt(raw.totalBorrowed),
+      repaidOnTime: Number(raw.repaidOnTime),
+      onTimeRatePercent: rate.percent,
+      barPercent: 30,
+      meetsBar: rate.meetsBar,
+      writtenOffCount: Number(raw.frozenCount),
+      writtenOffUsdt: fmt(raw.totalWrittenOff),
+      nav: fmt(nav),
+      outstanding: fmt(raw.outstanding),
+      ownerKey: "0x" + owner.slice(2),
+      ownerMintedSinceBlock: fromBlock,
+      ownerMinted: minted,
+    };
+    const lines = [
+      `pilot report: Rung ${cfg.rung} at block ${head}`,
+      `loans issued: ${out.loansIssued} (${out.totalBorrowed} USDT borrowed, ${out.outstanding} USDT still open)`,
+      `on-time repay rate: ${rate.percent === null ? "n/a" : rate.percent + "%"} (${out.repaidOnTime} of ${out.loansIssued}) against the ${out.barPercent}% bar: ${verdict(rate)}`,
+      `written off: ${out.writtenOffCount} (${out.writtenOffUsdt} USDT)`,
+      `NAV: ${out.nav} USDT`,
+      `Registered by the Agent ID owner key ${out.ownerKey} since block ${fromBlock}: ${minted.length}`,
+      ...minted.map((m) => `  block ${m.block} ${m.agentId} -> ${m.address} (Rung status ${m.rungStatus})`),
+    ];
+    return print(out, lines.join("\n"));
   }
 
   fail(USAGE);
