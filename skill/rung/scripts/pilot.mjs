@@ -13,10 +13,15 @@ export function onTimeRate(repaidOnTime, loans) {
 export const verdict = ({ meetsBar }) =>
   meetsBar === null ? "no loans yet" : meetsBar ? `bar met (${BAR_PERCENT}%)` : `BELOW the ${BAR_PERCENT}% bar: drop FIRST_LINE to 0.25 USDT before launch`;
 
-// A Registered(bytes32 indexed, address indexed, string) log is an owner mint when the transaction that
-// emitted it was sent by the Agent ID owner key. A holder registering themselves sends their own tx.
-export function ownerMint(log, txFrom, owner) {
-  if (txFrom.toLowerCase() !== owner.toLowerCase()) return null;
+// HandleRegistry (the Agent ID contract, verified source): the owner key mints a handle to any address that has
+// none with adminRegister(handle, to), which emits AdminRegistered, not Registered. Holders register
+// themselves with register(handle, deadline, sig), signed by `signer`, and emit Registered. The owner can also
+// rotate the signer (SignerChanged). Those two owner-only events are the fresh-handle risk.
+export const ADMIN_REGISTERED_TOPIC = "0x30eec1fe44831cb1c3184c97424b7cc3ce97a1140c19f9e7bcb591019d215976";
+export const SIGNER_CHANGED_TOPIC = "0x5719a5656c5cfdaafa148ecf366fd3b0a7fae06449ce2a46225977fb7417e29d";
+
+// AdminRegistered(bytes32 indexed labelhash, address indexed owner, string handle)
+export function adminMint(log) {
   const len = Number(BigInt("0x" + log.data.slice(2 + 64, 2 + 128)));
   return {
     block: parseInt(log.blockNumber, 16),

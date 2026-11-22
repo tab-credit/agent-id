@@ -5,7 +5,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { onTimeRate, verdict, ownerMint } from "./pilot.mjs";
+import { onTimeRate, verdict, adminMint, ADMIN_REGISTERED_TOPIC, SIGNER_CHANGED_TOPIC } from "./pilot.mjs";
 
 const AGENT_ID = "0x60b9262456de011f7d15a54cdd8c48baaa8b022f";
 const BSC_USDT = "0x55d398326f99059ff775485246999027b3197955";
@@ -25,9 +25,9 @@ const SEL = {
   handleOf: "0xc50a1514",
   approve: "0x095ea7b3",
   owner: "0x8da5cb5b",
+  pendingOwner: "0xe30c3978",
+  signer: "0x238ac933",
 };
-// Registered(bytes32 indexed handleHash, address indexed owner, string handle) on the Agent ID contract
-const REGISTERED_TOPIC = "0x663d34a86c6277aafbd5c6912c96cc5df091e6702ea3ea91b8f378adcbd8a5e5";
 const LOG_CHUNK = 5000; // public BSC RPCs cap eth_getLogs ranges
 const STATUS = ["CanBorrow", "HasLoan", "Overdue", "Frozen", "NoAgentId", "PoolEmpty"];
 const STATUS_TEXT = {
@@ -161,7 +161,7 @@ const USAGE = `rung <command>
   repay --from <address>             print the two baw contract-calls: exact USDT approve, then repay
   pool                               pool cash, loans out, borrowers, repaid on time
   feed [--limit N]                   latest activity by Agent ID handle
-  pilot-report [--from-block N] [--log-rpc URL]  loans, on-time rate vs the 30% bar, write-offs, NAV, and Registered events minted by the Agent ID owner key since the Rung deploy block
+  pilot-report [--from-block N] [--log-rpc URL]  loans, on-time rate vs the 30% bar, write-offs, NAV, and handles the Agent ID owner key minted (AdminRegistered) or signer rotations since the Rung deploy block
 
   add --json to any command for machine-readable output
   env: RUNG_ADDRESS, RUNG_RPC override deployments/bsc.json`;
@@ -303,14 +303,17 @@ async function main() {
     if (!fromBlock) fail("pilot-report needs the Rung deploy block: set deployBlock in rung.json or RUNG_DEPLOY_BLOCK (scans from the block after it), or pass --from-block N.");
     const logRpc = typeof a["log-rpc"] === "string" ? a["log-rpc"] : cfg.rpc;
     const head = parseInt(await rpc(cfg.rpc, "eth_blockNumber", []), 16);
-    const owner = addr(word(await call(cfg.rpc, AGENT_ID, SEL.owner), 0));
-    const minted = [];
+    const [owner, pendingOwner, signer] = await Promise.all(
+      [SEL.owner, SEL.pendingOwner, SEL.signer].map(async (sel) => addr(word(await call(cfg.rpc, AGENT_ID, sel), 0)))
+    );
+    const adminMinted = [];
+    let signerChanges = 0;
     for (let from = fromBlock; from <= head; from += LOG_CHUNK) {
-      const logs = await rpc(logRpc, "eth_getLogs", [{ address: AGENT_ID, topics: [REGISTERED_TOPIC], fromBlock: "0x" + from.toString(16), toBlock: "0x" + Math.min(from + LOG_CHUNK - 1, head).toString(16) }]);
+      const logs = await rpc(logRpc, "eth_getLogs", [{ address: AGENT_ID, topics: [[ADMIN_REGISTERED_TOPIC, SIGNER_CHANGED_TOPIC]], fromBlock: "0x" + from.toString(16), toBlock: "0x" + Math.min(from + LOG_CHUNK - 1, head).toString(16) }]);
       for (const log of logs) {
-        const tx = await rpc(logRpc, "eth_getTransactionByHash", [log.transactionHash]);
-        const m = ownerMint(log, tx.from, owner);
-        if (m) minted.push({ block: m.block, address: m.address, agentId: `${m.handle}.ai`, rungStatus: await statusOf(cfg, m.address) });
+        if (log.topics[0] === SIGNER_CHANGED_TOPIC) { signerChanges++; continue; }
+        const m = adminMint(log);
+        adminMinted.push({ block: m.block, address: m.address, agentId: `${m.handle}.ai`, rungStatus: await statusOf(cfg, m.address) });
       }
     }
     const rate = onTimeRate(raw.repaidOnTime, raw.loans);
@@ -327,9 +330,12 @@ async function main() {
       writtenOffUsdt: fmt(raw.totalWrittenOff),
       nav: fmt(nav),
       outstanding: fmt(raw.outstanding),
-      ownerKey: "0x" + owner.slice(2),
-      ownerMintedSinceBlock: fromBlock,
-      ownerMinted: minted,
+      ownerKey: owner,
+      signerKey: signer,
+      pendingOwner,
+      scannedSinceBlock: fromBlock,
+      adminMinted,
+      signerChanges,
     };
     const lines = [
       `pilot report: Rung ${cfg.rung} at block ${head}`,
@@ -337,8 +343,8 @@ async function main() {
       `on-time repay rate: ${rate.percent === null ? "n/a" : rate.percent + "%"} (${out.repaidOnTime} of ${out.loansIssued}) against the ${out.barPercent}% bar: ${verdict(rate)}`,
       `written off: ${out.writtenOffCount} (${out.writtenOffUsdt} USDT)`,
       `NAV: ${out.nav} USDT`,
-      `Registered by the Agent ID owner key ${out.ownerKey} since block ${fromBlock}: ${minted.length}`,
-      ...minted.map((m) => `  block ${m.block} ${m.agentId} -> ${m.address} (Rung status ${m.rungStatus})`),
+      `Agent ID owner key ${owner} (signer ${signer}, pending owner ${pendingOwner}); since block ${fromBlock}: ${adminMinted.length} owner-minted handles (adminRegister), ${signerChanges} signer changes`,
+      ...adminMinted.map((m) => `  block ${m.block} ${m.agentId} -> ${m.address} (Rung status ${m.rungStatus})`),
     ];
     return print(out, lines.join("\n"));
   }

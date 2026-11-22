@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { onTimeRate, verdict, ownerMint } from "./pilot.mjs";
+import { onTimeRate, verdict, adminMint, ADMIN_REGISTERED_TOPIC } from "./pilot.mjs";
 
 test("no loans has no rate and no verdict on the bar", () => {
   assert.deepEqual(onTimeRate(0, 0), { percent: null, meetsBar: null });
@@ -21,14 +21,12 @@ test("accepts the bigint counters the CLI reads from the pool", () => {
   assert.equal(onTimeRate(1n, 3n).percent, 33.3);
 });
 
-// A real Registered log from BSC block 135043841 (tx 0x00e8e855...): the registrant sent it themselves.
-const LOG = {"topics":["0x663d34a86c6277aafbd5c6912c96cc5df091e6702ea3ea91b8f378adcbd8a5e5","0x450082b1ddeae3bf8ee36a62ea8f293b75cb8029aecbd88840c7c0e00a4fc0bf","0x00000000000000000000000000f6f3a443a4bafd6225fba044e917dc51d79099"],"data":"0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000066d616e696b380000000000000000000000000000000000000000000000000000","blockNumber":"0x80c9b01"};
-const OWNER = "0x457C1fd14750c6c30886A2f2B57F1eF44B095882";
-const REGISTRANT = "0x00f6f3a443a4bafd6225fba044e917dc51d79099";
+// A real AdminRegistered log: the verified HandleRegistry bytecode forked from BSC mainnet, adminRegister("pilotfresh1", 0xf2e5) sent by the owner key.
+const LOG = {"topics":["0x30eec1fe44831cb1c3184c97424b7cc3ce97a1140c19f9e7bcb591019d215976","0xdae2325d92a872ed8cb2674b24d41c6b6cd82290db0c01ba67a3318b73bcd831","0x000000000000000000000000000000000000000000000000000000000000f2e5"],"data":"0x0000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000000b70696c6f74667265736831000000000000000000000000000000000000000000","blockNumber":"0x80cf8d4"};
 
-test("a self-registration is not an owner mint", () => {
-  assert.equal(ownerMint(LOG, REGISTRANT, OWNER), null);
+test("the AdminRegistered topic is the one the log carries", () => {
+  assert.equal(LOG.topics[0], ADMIN_REGISTERED_TOPIC);
 });
-test("the same log sent by the owner key is flagged, with handle, holder and block", () => {
-  assert.deepEqual(ownerMint(LOG, OWNER.toLowerCase(), OWNER), { block: 0x80c9b01, address: REGISTRANT, handle: "manik8" });
+test("an owner mint decodes to block, wallet and handle", () => {
+  assert.deepEqual(adminMint(LOG), { block: 0x80cf8d4, address: "0x000000000000000000000000000000000000f2e5", handle: "pilotfresh1" });
 });

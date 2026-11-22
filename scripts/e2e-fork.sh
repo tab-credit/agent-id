@@ -211,7 +211,28 @@ check "$(echo "$REPORT" | jget meetsBar)" true "report: clears the 30 percent pi
 check "$(echo "$REPORT" | jget writtenOffCount)" 1 "report: 1 written off (holder B)"
 check "$(echo "$REPORT" | jget writtenOffUsdt)" 1 "report: 1 USDT written off"
 check "$(echo "$REPORT" | jget nav | cut -c1-3)" 297 "report: NAV 297 USDT"
-check "$(echo "$REPORT" | jget ownerMinted.length)" 0 "report: no Registered event from the Agent ID owner key since the deploy"
-check "$(echo "$REPORT" | jget ownerKey | tr A-F a-f)" "$(cast call --rpc-url $RPC $AGENT_ID 'owner()(address)' | tr A-F a-f)" "report reads the live Agent ID owner key"
+check "$(echo "$REPORT" | jget adminMinted.length)" 0 "report: no owner-minted handle yet"
+check "$(echo "$REPORT" | jget signerChanges)" 0 "report: no signer rotation yet"
+OWNER=$(cast call --rpc-url $RPC $AGENT_ID 'owner()(address)')
+check "$(echo "$REPORT" | jget ownerKey | tr A-F a-f)" "$(echo $OWNER | tr A-F a-f)" "report reads the live Agent ID owner key"
+check "$(echo "$REPORT" | jget signerKey | tr A-F a-f)" "$(cast call --rpc-url $RPC $AGENT_ID 'signer()(address)' | tr A-F a-f)" "report reads the live Agent ID signer key"
+
+step "the fresh-handle risk (M3): the owner key cannot re-handle a defaulter's wallet, but can hand a new wallet a clean line, and the report sees it"
+FRESH=0x000000000000000000000000000000000000f2e5
+unlock $OWNER
+reverts $OWNER $AGENT_ID 'adminRegister(string,address)' pilotfreshb $HOLDER_B
+check "$(rung 'lineOf(address)(uint256)' $FRESH)" 0 "the new wallet has no line before it has a handle"
+send $OWNER $AGENT_ID 'adminRegister(string,address)' pilotfresh1 $FRESH
+check "$(rung 'lineOf(address)(uint256)' $FRESH)" 1000000000000000000 "the owner-minted handle starts at a clean 1 USDT line"
+$CLI pilot-report
+REPORT=$($CLI pilot-report --json)
+check "$(echo "$REPORT" | jget adminMinted.length)" 1 "report: 1 owner-minted handle"
+check "$(echo "$REPORT" | jget adminMinted.0.agentId)" pilotfresh1.ai "report names the handle"
+check "$(echo "$REPORT" | jget adminMinted.0.address)" "$(echo $FRESH | tr A-F a-f)" "report names the wallet"
+check "$(echo "$REPORT" | jget adminMinted.0.rungStatus)" CanBorrow "report shows the minted wallet can borrow"
+check "$(echo "$REPORT" | jget signerChanges)" 0 "report: still no signer rotation"
+send $OWNER $AGENT_ID 'setSigner(address)' $KEEPER
+REPORT=$($CLI pilot-report --json)
+check "$(echo "$REPORT" | jget signerChanges)" 1 "report counts a signer rotation"
 
 echo; echo "E2E PASS"
