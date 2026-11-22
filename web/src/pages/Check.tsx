@@ -1,6 +1,6 @@
 import { useLoad } from '../hooks.ts';
 import { isAddr, shortAddr } from '../lib.ts';
-import { borrowPrompt, climbWindow, fmtDateTime, fmtUsdt, fmtNum, nextLine, repayPrompt, rungCommand, STATUS_LABEL, STATUS_TEXT, timeLeft } from '../lib.ts';
+import { borrowPrompt, climbWindow, fmtDateTime, fmtUsdt, fmtNum, MIN_HOLD_SECONDS, nextLine, repayPrompt, rungCommand, STATUS_LABEL, STATUS_TEXT, timeLeft } from '../lib.ts';
 import { loadCheck } from '../data.ts';
 import type { Address } from '../chain.ts';
 import { EXAMPLE_BORROWER } from '../config.ts';
@@ -41,6 +41,7 @@ function Prompt() {
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
       <div className="min-w-0 space-y-6">
+        <WalletCheck path="/check" addr="" label="Check a wallet" />
         <section aria-labelledby="results-h">
           <h2 id="results-h" className="text-xl font-bold tracking-tight">
             What a check can say
@@ -54,7 +55,6 @@ function Prompt() {
             ))}
           </div>
         </section>
-        <WalletCheck path="/check" addr="" label="Check a wallet" />
         {example && (
           <p className="text-sm text-soft">
             No address handy?{' '}
@@ -69,12 +69,6 @@ function Prompt() {
           <h2 className="font-semibold">The climb rule</h2>
           <p className="mt-2 text-sm text-soft">
             Borrow the full line, hold it at least 24 hours and repay within 72 hours. The line doubles up to 4 USDT. Late repayment freezes the Agent ID for good.
-          </p>
-        </section>
-        <section className="slip p-5">
-          <h2 className="font-semibold">Read only</h2>
-          <p className="mt-2 text-sm text-soft">
-            This page only reads public chain data. Borrowing and repaying stay inside your agent workflow.
           </p>
         </section>
       </aside>
@@ -115,6 +109,8 @@ function Result({ addr }: { addr: Address }) {
 
   const { status, loan, handle, cash } = data;
   const name = handle ? `${handle}.ai` : shortAddr(addr);
+  const nowSec = Math.floor(Date.now() / 1000);
+  const dueSoon = status === 'HasLoan' && loan.dueAt > nowSec && loan.dueAt - nowSec <= MIN_HOLD_SECONDS;
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -160,7 +156,7 @@ function Result({ addr }: { addr: Address }) {
                 </div>
                 <div>
                   <dt className="text-sm text-soft">Due</dt>
-                  <dd className="num text-2xl font-semibold">{loan.dueAt ? timeLeft(loan.dueAt, Math.floor(Date.now() / 1000)) : '-'}</dd>
+                  <dd className={`num text-2xl font-semibold ${dueSoon ? 'text-warn' : ''}`}>{loan.dueAt ? timeLeft(loan.dueAt, nowSec) : '-'}</dd>
                 </div>
               </dl>
               {status === 'HasLoan' && loan.dueAt > 0 && (
@@ -226,8 +222,7 @@ function Result({ addr }: { addr: Address }) {
           )}
         </div>
 
-        <footer className="flex flex-wrap items-center justify-between gap-3 text-sm text-soft">
-          <span>Read live from the Rung contract. Nothing here is signed or sent.</span>
+        <footer className="text-sm text-soft">
           <a className="underline" href={href('/check')}>
             Check another address
           </a>
@@ -239,12 +234,6 @@ function Result({ addr }: { addr: Address }) {
           <h2 className="font-semibold">The climb rule</h2>
           <p className="mt-2 text-sm text-soft">
             Borrow the full line, hold it at least 24 hours and repay within 72 hours. The line doubles up to 4 USDT. Late repayment freezes the Agent ID for good.
-          </p>
-        </section>
-        <section className="slip p-5">
-          <h2 className="font-semibold">Read only</h2>
-          <p className="mt-2 text-sm text-soft">
-            This page only reads public chain data. Borrowing and repaying stay inside your agent workflow.
           </p>
         </section>
       </aside>

@@ -14,6 +14,8 @@
   --color-soft: #5a5346;
   --color-rule: #c9bd9c;
   --color-stamp: #b8321c;
+  --color-good: #166534;
+  --color-warn: #7c3f00;
 }
 
 @layer base {

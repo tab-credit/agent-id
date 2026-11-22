@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { client } from './chain.ts';
 import { CHAIN_ID, EXPLORER, IS_BSC, AGENT_ID, RUNG } from './config.ts';
 import { useLoad } from './hooks.ts';
@@ -11,16 +11,28 @@ import { Back } from './pages/Back.tsx';
 
 function NetworkBadge() {
   const { data, reload, error } = useLoad(() => client.getBlockNumber(), []);
+  const [readAt, setReadAt] = useState<number>();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (data !== undefined) setReadAt(Date.now());
+  }, [data]);
   useEffect(() => {
     const t = setInterval(reload, 15000);
     return () => clearInterval(t);
   }, [reload]);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
   const name = IS_BSC ? 'BNB Smart Chain' : 'Preview network';
+  const age = readAt !== undefined ? Math.max(0, Math.round((now - readAt) / 1000)) : undefined;
   return (
     <p className="num flex items-center gap-2 text-sm" title={`Chain id ${CHAIN_ID}`}>
-      <span className={`inline-block h-2 w-2 rounded-full ${error ? 'bg-stamp' : 'bg-ink'}`} aria-hidden="true" />
+      <span className={`inline-block h-2 w-2 rounded-full ${error ? 'bg-stamp' : 'bg-good'}`} aria-hidden="true" />
       <span>{name}</span>
-      <span className="text-soft">{data !== undefined ? `block ${data.toLocaleString('en-US')}` : error ? 'offline' : '...'}</span>
+      <span className="text-soft">
+        {error ? 'offline' : data !== undefined ? `block ${data.toLocaleString('en-US')} · read ${age ?? 0}s ago` : '...'}
+      </span>
     </p>
   );
 }
@@ -43,6 +55,7 @@ function Header({ path }: { path: string }) {
       </a>
       <nav aria-label="Main" className="order-3 flex w-full gap-1 md:order-none md:w-auto">
         {link('/', 'Pool', (p) => p === '/')}
+        {link('/check', 'Check', (p) => p === '/check')}
         {link('/feed', 'Activity', (p) => p === '/feed')}
         {link('/back', 'Back the pool', (p) => p === '/back')}
       </nav>

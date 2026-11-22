@@ -120,8 +120,8 @@ export function Back() {
               <h2 className="text-xl font-semibold tracking-tight">Fund the pool</h2>
               {!wallet.account ? (
                 <div className="mt-4 space-y-4">
-                  <p className="text-soft">Connect an EIP-1193 wallet on BNB Chain to deposit USDT. This is the only write path on this site.</p>
-                  <button className="btn" onClick={() => void connect()}>Connect wallet</button>
+                  <p className="text-soft">Connect a wallet on BNB Chain to deposit USDT. This is the only write path on this site.</p>
+                  <button className="btn" onClick={() => void connect()}>Connect wallet on BNB Chain</button>
                 </div>
               ) : (
                 <div className="mt-4 space-y-4">
