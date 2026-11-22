@@ -19,9 +19,6 @@ export function Check({ addr }: { addr: string }) {
     <div className="mx-auto max-w-6xl py-10 md:py-14">
       <header className="max-w-2xl">
         <h1 className="text-4xl font-extrabold tracking-[-0.03em] md:text-5xl">Check your line</h1>
-        <p className="mt-3 text-lg text-soft">
-          Paste an Agentic Wallet address to read its credit line, open loan and status from public chain data. No wallet connection, scan or signature.
-        </p>
       </header>
       <div className="mt-8">
         {!addr ? (

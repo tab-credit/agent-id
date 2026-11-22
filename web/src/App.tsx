@@ -10,12 +10,8 @@ import { Feed } from './pages/Feed.tsx';
 import { Back } from './pages/Back.tsx';
 
 function NetworkBadge() {
-  const { data, reload, error } = useLoad(() => client.getBlockNumber(), []);
-  const [readAt, setReadAt] = useState<number>();
+  const { data, reload, error, okAt } = useLoad(() => client.getBlockNumber(), []);
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (data !== undefined) setReadAt(Date.now());
-  }, [data]);
   useEffect(() => {
     const t = setInterval(reload, 15000);
     return () => clearInterval(t);
@@ -24,12 +20,21 @@ function NetworkBadge() {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  const name = IS_BSC ? 'BNB Smart Chain' : 'Preview network';
-  const age = readAt !== undefined ? Math.max(0, Math.round((now - readAt) / 1000)) : undefined;
+  const age = okAt !== undefined ? Math.max(0, Math.round((now - okAt) / 1000)) : undefined;
+  const stale = age !== undefined && age > 30;
   return (
-    <p className="num flex items-center gap-2 text-sm" title={`Chain id ${CHAIN_ID}`}>
-      <span className={`inline-block h-2 w-2 rounded-full ${error ? 'bg-stamp' : 'bg-good'}`} aria-hidden="true" />
-      <span>{name}</span>
+    <p className="num flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" title={`Chain id ${CHAIN_ID}`}>
+      <span className={`inline-block h-2 w-2 rounded-full ${error ? 'bg-stamp' : stale ? 'bg-warn' : 'bg-good'}`} aria-hidden="true" />
+      <span>
+        {IS_BSC ? (
+          'BNB Smart Chain'
+        ) : (
+          <>
+            <span className="sm:hidden">Preview</span>
+            <span className="hidden sm:inline">Preview network</span>
+          </>
+        )}
+      </span>
       <span className="text-soft">
         {error ? 'offline' : data !== undefined ? `block ${data.toLocaleString('en-US')} · read ${age ?? 0}s ago` : '...'}
       </span>

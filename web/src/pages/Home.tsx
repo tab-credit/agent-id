@@ -18,7 +18,7 @@ function Ladder({ rungs, loading }: { rungs: RungHandles[]; loading: boolean }) 
           return (
             <li key={r.units} className="slip-in flex min-w-0 flex-col overflow-hidden" style={{ ['--i' as string]: i }}>
               <div className="flex h-32 items-end sm:h-44" aria-hidden="true">
-                <div className={`w-full rounded-t-[4px] ${handles.length ? 'bg-good' : 'bg-ink'}`} style={{ height: `${r.height}%` }} />
+                <div className={`w-full rounded-t-[4px] ${handles.length ? 'bg-good' : 'border border-ink'}`} style={{ height: `${r.height}%` }} />
               </div>
               <div className="flex flex-1 flex-col px-3 pb-3 pt-2">
                 <span className="num text-lg font-bold">{r.label}</span>
@@ -125,7 +125,7 @@ export function Home({ addr }: { addr: string }) {
               <li key={i} className="flex items-baseline justify-between gap-4 px-5 py-3">
                 <span className="min-w-0 truncate font-semibold">
                   {f.handle ? `${f.handle}.ai` : 'an Agent ID'}{' '}
-                  <span className="font-normal text-soft">{f.kind === 'WrittenOff' ? 'was written off' : f.kind === 'Borrowed' ? 'borrowed' : f.kind === 'RepaidLate' ? 'repaid late' : 'repaid on time'}</span>
+                  <span className={f.kind === 'RepaidOnTime' ? 'font-semibold text-good' : 'font-normal text-soft'}>{f.kind === 'WrittenOff' ? 'was written off' : f.kind === 'Borrowed' ? 'borrowed' : f.kind === 'RepaidLate' ? 'repaid late' : 'repaid on time'}</span>
                 </span>
                 <span className="num shrink-0 text-sm text-soft">
                   {f.kind !== 'WrittenOff' && `${fmtUsdt(f.amount)} USDT · `}
