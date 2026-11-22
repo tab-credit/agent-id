@@ -43,6 +43,7 @@ send() { cast send --rpc-url $RPC --unlocked --from "$@" >/dev/null; }
 # the CLI must refuse with exit 2 and say why
 refused() { local rc=0; "$@" || rc=$?; check "$rc" 2 "CLI refuses ($*)"; }
 # the chain must revert
+warp() { cast rpc --rpc-url $RPC evm_increaseTime "$1" >/dev/null && cast rpc --rpc-url $RPC evm_mine >/dev/null; }
 reverts() { if send "$@" >/dev/null 2>&1; then die "tx went through: $*"; else echo "PASS: contract reverts"; fi; }
 
 step "deploy Rung"
@@ -81,7 +82,12 @@ step "second borrow while the first is open"
 refused $CLI borrow 1 --from $HOLDER_A
 reverts $HOLDER_A $RUNG $INPUT
 
-step "holder A repays on time: exact approve, then repay (CLI prints both)"
+step "holder A repays straight away: the CLI says it would close the loan without climbing"
+$CLI repay --from $HOLDER_A
+check "$($CLI repay --from $HOLDER_A --json | jget effect | cut -c1-18)" "too early to climb" "CLI warns an instant repay does not climb"
+
+step "holder A holds the loan 24 hours, then repays on time: exact approve, then repay (CLI prints both)"
+warp $((24 * 3600))
 $CLI repay --from $HOLDER_A
 REPAY=$($CLI repay --from $HOLDER_A --json)
 APPROVE_TO=$(echo "$REPAY" | jget steps.0.to); APPROVE_DATA=$(echo "$REPAY" | jget steps.0.inputData)

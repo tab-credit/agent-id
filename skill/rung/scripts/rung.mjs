@@ -10,6 +10,7 @@ const AGENT_ID = "0x60b9262456de011f7d15a54cdd8c48baaa8b022f";
 const BSC_USDT = "0x55d398326f99059ff775485246999027b3197955";
 const DECIMALS = 18n;
 const TERM_HOURS = 72;
+const MIN_HOLD_HOURS = 24;
 const MIN_BORROW = 10n ** 17n; // 0.1 USDT, Rung.MIN_BORROW
 const SEL = {
   borrow: "0xc5ebeaec",
@@ -203,8 +204,8 @@ async function main() {
       dueInHours: TERM_HOURS,
       dueAtApprox: new Date(dueAt * 1000).toISOString(),
       onTime: amount === loan.line
-        ? "repay by the due time and your line doubles (1, 2, 4 USDT)"
-        : `repay by the due time and your line stays at ${fmt(loan.line)} USDT: only a full-line loan repaid on time doubles it`,
+        ? "hold the loan at least a day, repay the full line on time, and your line doubles (1, 2, 4 USDT)"
+        : `repay by the due time and your line stays at ${fmt(loan.line)} USDT: only a full-line loan held a day and repaid on time doubles it`,
       late: "repay after the due time and your Agent ID is frozen for good: no more loans",
     };
     return print(
@@ -222,6 +223,7 @@ async function main() {
     }
     const handle = await handleOf(cfg, a.from);
     const onTime = now <= loan.dueAt;
+    const holdUntil = loan.dueAt - (TERM_HOURS - MIN_HOLD_HOURS) * 3600;
     const approveData = SEL.approve + padAddr(cfg.rung) + pad(loan.principal);
     const repayData = SEL.repay;
     const steps = [
@@ -231,9 +233,11 @@ async function main() {
     const effect = loan.writtenOff
       ? "this loan was already written off: repaying returns the USDT to the pool; the Agent ID stays frozen"
       : onTime
-        ? loan.principal === loan.line
+        ? loan.principal === loan.line && now < holdUntil
+          ? `too early to climb: repaying now closes the loan and your line stays at ${fmt(loan.line)} USDT; hold it until ${when(holdUntil)} (a day after the borrow) and it doubles`
+          : loan.principal === loan.line
           ? `on time: your line doubles to ${fmt(loan.line * 2n > 4n * 10n ** DECIMALS ? 4n * 10n ** DECIMALS : loan.line * 2n)} USDT`
-          : `on time: your line stays at ${fmt(loan.line)} USDT (only repaying your full line doubles it)`
+          : `on time: your line stays at ${fmt(loan.line)} USDT (only repaying your full line, held a day, doubles it)`
         : "past due: repaying clears the debt and this Agent ID stays frozen for good";
     return print(
       { address: a.from, agentId: `${handle}.ai`, principal: fmt(loan.principal), dueAt: new Date(loan.dueAt * 1000).toISOString(), onTime, effect, steps },

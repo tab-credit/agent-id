@@ -66,6 +66,7 @@ contract RungReviewTest is Test {
         _fund(backer, 300 ether);
         vm.prank(A);
         rung.borrow(1 ether);
+        vm.warp(block.timestamp + 1 days);
         _repay(A, 1 ether);
         assertEq(rung.lineOf(A), 2 ether);
         assertEq(rung.loanOf(A).onTimeRepays, 1);
@@ -73,13 +74,84 @@ contract RungReviewTest is Test {
         // a part-line loan after the climb does not climb again
         vm.prank(A);
         rung.borrow(1 ether);
+        vm.warp(block.timestamp + 1 days);
         _repay(A, 1 ether);
         assertEq(rung.lineOf(A), 2 ether, "1 of a 2 USDT line is not a full-line repayment");
         vm.prank(A);
         rung.borrow(2 ether);
+        vm.warp(block.timestamp + 1 days);
         _repay(A, 2 ether);
         assertEq(rung.lineOf(A), 4 ether);
         assertEq(rung.loanOf(A).onTimeRepays, 2);
+    }
+
+    // residual: borrow 1, repay, borrow 2, repay, borrow 4 in one block climbed the ladder on borrowed funds alone.
+    // A repay inside MIN_HOLD of the borrow closes the loan but does not climb and is not counted.
+    function test_H1_sameBlockClimbOnBorrowedFundsIsDead() public {
+        _fund(backer, 300 ether);
+        vm.prank(A);
+        rung.borrow(1 ether);
+        _repay(A, 1 ether);
+        assertEq(rung.lineOf(A), 1 ether, "an instant repay does not climb");
+        assertEq(uint8(rung.statusOf(A)), uint8(Rung.Status.CanBorrow), "the early repay still closes the loan");
+
+        vm.startPrank(A);
+        vm.expectRevert(Rung.BadAmount.selector);
+        rung.borrow(2 ether);
+        rung.borrow(1 ether);
+        vm.stopPrank();
+        _repay(A, 1 ether);
+        vm.startPrank(A);
+        vm.expectRevert(Rung.BadAmount.selector);
+        rung.borrow(4 ether);
+        vm.stopPrank();
+
+        Rung.Borrower memory b = rung.loanOf(A);
+        assertEq(b.line, 1 ether);
+        assertEq(b.onTimeRepays, 0, "early repays are not counted");
+        assertFalse(b.frozen);
+        assertEq(rung.repaidOnTime(), 0);
+        assertEq(rung.totalRepaidOnTime(), 0);
+        assertEq(rung.nav(), 300 ether);
+    }
+
+    function test_H1_holdADayThenRepayOnTimeClimbs() public {
+        _fund(backer, 300 ether);
+        uint256 hold = 24 hours;
+
+        // one second short of the hold: no climb, for repay and for repayFor
+        vm.prank(A);
+        rung.borrow(1 ether);
+        vm.warp(rung.loanOf(A).dueAt - rung.TERM() + hold - 1);
+        _repay(A, 1 ether);
+        assertEq(rung.lineOf(A), 1 ether, "23h59m59s is too early");
+        vm.prank(B);
+        rung.borrow(1 ether);
+        address friend = makeAddr("friend");
+        deal(address(USDT), friend, 1 ether);
+        vm.startPrank(friend);
+        USDT.approve(address(rung), 1 ether);
+        rung.repayFor(B);
+        vm.stopPrank();
+        assertEq(rung.lineOf(B), 1 ether, "repayFor inside the hold does not climb either");
+
+        // exactly the hold: climbs
+        vm.prank(A);
+        rung.borrow(1 ether);
+        vm.warp(rung.loanOf(A).dueAt - rung.TERM() + hold);
+        _repay(A, 1 ether);
+        assertEq(rung.lineOf(A), 2 ether, "a full day held and repaid on time climbs");
+        assertEq(rung.loanOf(A).onTimeRepays, 1);
+        assertEq(rung.repaidOnTime(), 1);
+        assertEq(rung.totalRepaidOnTime(), 1 ether);
+
+        // held past the hold but repaid late: frozen, no climb
+        vm.prank(A);
+        rung.borrow(2 ether);
+        vm.warp(rung.loanOf(A).dueAt + 1);
+        _repay(A, 2 ether);
+        assertTrue(rung.loanOf(A).frozen);
+        assertEq(rung.lineOf(A), 2 ether);
     }
 
     function test_H1_minimumBorrowIsTenthOfAUsdt() public {
@@ -169,8 +241,8 @@ contract RungReviewTest is Test {
         vm.prank(A);
         rung.borrow(1 ether);
         uint64 dueAt = rung.loanOf(A).dueAt;
-        vm.warp(dueAt);
-        assertEq(rung.nav(), 300 ether, "on the due second the loan is still in NAV");
+        vm.warp(dueAt - 1 hours);
+        assertEq(rung.nav(), 300 ether, "an hour before due the loan is in NAV");
         vm.warp(dueAt + 1 hours);
         assertEq(rung.nav(), 299 ether, "one hour past due the loan is out of NAV, nobody called writeOff");
         assertEq(rung.totalOutstanding(), 1 ether, "stats keep the open principal");
@@ -186,6 +258,19 @@ contract RungReviewTest is Test {
         _repay(A, 1 ether);
         assertEq(rung.nav(), 300 ether);
         assertEq(rung.totalOutstanding(), 0);
+    }
+
+    // residual: the bucket of the current hour still counted, so a loan stayed in NAV for up to an hour past dueAt.
+    function test_M1_pastDueLoanNeverCountsEvenInItsDueHour() public {
+        _fund(backer, 300 ether);
+        vm.warp((block.timestamp / 1 hours) * 1 hours + 10 minutes); // 10 minutes into an hour
+        vm.prank(A);
+        rung.borrow(1 ether);
+        uint64 dueAt = rung.loanOf(A).dueAt;
+        assertEq(dueAt / 1 hours, (dueAt + 1) / 1 hours, "dueAt and dueAt + 1 share an hour");
+        vm.warp(dueAt + 1);
+        assertEq(uint8(rung.statusOf(A)), uint8(Rung.Status.Overdue));
+        assertEq(rung.nav(), 299 ether, "one second past due the principal is already out of NAV");
     }
 
     function test_M1_lateRepayOfOverdueLoanNeverWrittenOffKeepsNavExact() public {

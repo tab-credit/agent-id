@@ -56,3 +56,30 @@ Suite result: ok. 12 passed; 0 failed; 0 skipped; finished in 6.09s (22.01s CPU 
 ```
 
 Full suite with the original tests: 32 passed, 0 failed (`evidence/01-fork-tests.md`), and 12 mutants of the fixed contract each turn it red.
+
+## Residuals closed: minimum hold and strict-future NAV
+
+| Residual | Fix in Rung.sol | Red tests on the previous contract |
+|---|---|---|
+| H1 same-block climb on borrowed funds (borrow 1, repay, borrow 2, repay, borrow 4 in one block) | `MIN_HOLD = 24 hours`: a repay climbs and counts only if principal equals the line, it is on time, and `block.timestamp >= borrowedAt + MIN_HOLD` (borrowedAt = dueAt - TERM); an earlier repay closes the loan and nothing more | test_H1_sameBlockClimbOnBorrowedFundsIsDead, test_H1_holdADayThenRepayOnTimeClimbs |
+| M1 loan in its due hour still counted in NAV | `nav()` sums buckets for hours strictly after the current hour, so a loan past dueAt never counts | test_M1_pastDueLoanNeverCountsEvenInItsDueHour |
+
+### Before (contract without MIN_HOLD, current-hour bucket counted)
+
+```
+[FAIL: 23h59m59s is too early: 2000000000000000000 != 1000000000000000000] test_H1_holdADayThenRepayOnTimeClimbs() (gas: 759120)
+[FAIL: an instant repay does not climb: 2000000000000000000 != 1000000000000000000] test_H1_sameBlockClimbOnBorrowedFundsIsDead() (gas: 752683)
+[FAIL: one second past due the principal is already out of NAV: 300000000000000000000 != 299000000000000000000] test_M1_pastDueLoanNeverCountsEvenInItsDueHour() (gas: 808331)
+```
+
+### After
+
+```
+[PASS] test_H1_holdADayThenRepayOnTimeClimbs() (gas: 1347548)
+[PASS] test_H1_sameBlockClimbOnBorrowedFundsIsDead() (gas: 826480)
+[PASS] test_M1_overdueLoanLeavesNavWithinAnHourWithoutWriteOff() (gas: 1041322)
+[PASS] test_M1_pastDueLoanNeverCountsEvenInItsDueHour() (gas: 779185)
+Suite result: ok. 4 passed; 0 failed; 0 skipped; finished in 7.99s (11.09s CPU time)
+```
+
+Ran 2 test suites in 6.13s (12.25s CPU time): 35 tests passed, 0 failed, 0 skipped (35 total tests). Two new mutants (MIN_HOLD check removed; current-hour bucket counted again) each turn the suite red and the restored source is green (`evidence/01-fork-tests.md`, 14 mutants). `scripts/e2e-fork.sh` warps 24 hours before the climbing repay; with that warp removed the line check fails.

@@ -106,10 +106,12 @@ contract RungForkTest is Test {
         rung.borrow(3 ether);
 
         _borrow(HOLDER_A, 2 ether);
+        vm.warp(block.timestamp + 1 days);
         _repay(HOLDER_A, 2 ether);
         assertEq(rung.lineOf(HOLDER_A), 4 ether);
 
         _borrow(HOLDER_A, 4 ether);
+        vm.warp(block.timestamp + 1 days);
         _repay(HOLDER_A, 4 ether);
         assertEq(rung.lineOf(HOLDER_A), 4 ether, "capped at MAX_LINE");
 
@@ -275,6 +277,7 @@ contract RungForkTest is Test {
         _borrow(HOLDER_B, 1 ether);
         uint256 bBefore = USDT.balanceOf(HOLDER_B);
         uint256 fBefore = USDT.balanceOf(friend);
+        vm.warp(block.timestamp + 1 days);
 
         vm.startPrank(friend);
         USDT.approve(address(rung), 1 ether);
@@ -341,11 +344,12 @@ contract RungForkTest is Test {
 
     function test_withdrawRevertsWhileCashIsOut() public {
         uint256 s = _fund(backer, 3 ether);
+        vm.warp(block.timestamp + 12 hours);
         _borrow(HOLDER_A, 1 ether);
         _borrow(HOLDER_B, 1 ether);
         _borrow(HOLDER_C, 1 ether);
         assertEq(rung.poolStats().cash, 0);
-        vm.warp(block.timestamp + 72 hours); // the backer's lock ends; the loans are still inside their due hour
+        vm.warp(block.timestamp + 60 hours); // the backer's lock ends; the loans are still inside their term
 
         vm.prank(backer);
         vm.expectRevert(abi.encodeWithSelector(Rung.Illiquid.selector, 3 ether, 0));

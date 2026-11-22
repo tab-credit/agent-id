@@ -17,9 +17,9 @@ interface IERC20 {
 
 /// @title Rung
 /// @notice Borrow 1 USDT on your name.ai. Repay it, your line doubles.
-/// Every Agent ID holder starts with a 1 USDT line. Borrow your full line and repay it inside the 72 hour term
-/// and the line doubles (1, 2, 4 USDT); a smaller loan repaid on time keeps the line where it is, so tiny loans
-/// cannot farm the ladder (the minimum loan is 0.1 USDT). A late repayment freezes the handle for good. The record is keyed on the holder's
+/// Every Agent ID holder starts with a 1 USDT line. Hold your full line at least a day, repay it inside the
+/// 72 hour term and the line doubles (1, 2, 4 USDT); a smaller loan, or a repayment inside the first day, keeps
+/// the line where it is, so tiny or same-block loans cannot farm the ladder (the minimum loan is 0.1 USDT). A late repayment freezes the handle for good. The record is keyed on the holder's
 /// Agent ID handle, which is non-transferable and issued once per Binance user, so a defaulter cannot
 /// start over under a clean name and one person has one line however many wallets they run.
 /// Backers fund the pool and hold shares of it. A backer's shares unlock 72 hours after their latest deposit.
@@ -36,6 +36,9 @@ contract Rung {
     uint128 public constant MAX_LINE = 4e18;
     uint128 public constant MIN_BORROW = 1e17;
     uint64 public constant TERM = 72 hours;
+    /// A repayment earlier than this after the borrow closes the loan but never climbs the ladder, so a line
+    /// cannot be climbed in one block on borrowed funds alone.
+    uint64 public constant MIN_HOLD = 24 hours;
 
     /// One record per human: keccak256(handleOf(address)).
     struct Borrower {
@@ -177,7 +180,7 @@ contract Rung {
     }
 
     /// @notice Repay your open loan in full. Approve exactly the principal to this contract first.
-    /// On time and equal to your full line: your line doubles, up to 4 USDT. Late: the debt is cleared and the handle is frozen for good.
+    /// Held at least 24 hours, on time and equal to your full line: your line doubles, up to 4 USDT. Repaid earlier the loan just closes. Late: the debt is cleared and the handle is frozen for good.
     function repay() external nonReentrant {
         _repay(msg.sender);
     }
@@ -227,8 +230,9 @@ contract Rung {
         }
 
         if (onTime) {
-            // only a repaid full line climbs and counts, so dust loans cannot farm the ladder or the stats
-            if (p == b.line) {
+            // only a full line held at least MIN_HOLD (borrowedAt = dueAt - TERM) climbs and counts, so dust and
+            // same-block loans cannot farm the ladder or the stats
+            if (p == b.line && block.timestamp >= b.dueAt - TERM + MIN_HOLD) {
                 b.onTimeRepays += 1;
                 uint128 doubled = b.line * 2;
                 b.line = doubled > MAX_LINE ? MAX_LINE : doubled;
@@ -280,12 +284,13 @@ contract Rung {
 
     // -------------------------------------------------------------------- views
 
-    /// @notice Pool value: cash on hand plus open loans whose due hour has not yet passed. An unpaid loan leaves
-    /// the value within an hour of its due time, whether or not anyone has called writeOff.
+    /// @notice Pool value: cash on hand plus open loans whose due hour is still ahead. The current hour's bucket is
+    /// excluded, so a loan past its due time never counts, whether or not anyone has called writeOff; the price
+    /// is that a loan inside its last hour is already out of the value.
     function nav() public view returns (uint256 v) {
         v = cash;
         uint256 h = block.timestamp / 1 hours;
-        for (uint256 i; i <= TERM / 1 hours; ++i) v += _dueBucket[h + i];
+        for (uint256 i = 1; i <= TERM / 1 hours; ++i) v += _dueBucket[h + i];
     }
 
     /// @notice What a backer's shares are worth now, in USDT.
