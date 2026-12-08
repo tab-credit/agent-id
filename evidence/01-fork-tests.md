@@ -1,6 +1,6 @@
 # Fork tests against the live Agent ID contract
 
-Command: `cd contracts && forge test` (Rung.fork.t.sol plus the review regression suite RungReview.fork.t.sol). Forks BNB Chain mainnet via `https://bsc-mainnet.public.blastapi.io` (head block 138159541 at run time, 2026-12-08). Holders are real Agent ID addresses impersonated on the fork; USDT is the real BSC USDT contract. Reproduce with `node scripts/mutation-proof.mjs`.
+Command: `cd contracts && forge test` (Rung.fork.t.sol plus the review regression suite RungReview.fork.t.sol). Forks BNB Chain mainnet via `https://bsc-mainnet.public.blastapi.io` (head block 138163824 at run time, 2026-12-08). Holders are real Agent ID addresses impersonated on the fork; USDT is the real BSC USDT contract. Reproduce with `node scripts/mutation-proof.mjs`.
 
 ## Green
 
@@ -21,7 +21,7 @@ Ran 15 tests for test/RungReview.fork.t.sol:RungReviewTest
 [PASS] test_M1_pastDueLoanNeverCountsEvenInItsDueHour() (gas: 803526)
 [PASS] test_M2_lockLastsTermFromTheLatestFund() (gas: 776067)
 [PASS] test_M2_sandwichLateRepay() (gas: 994991)
-Suite result: ok. 15 passed; 0 failed; 0 skipped; finished in 4.01s (3.49s CPU time)
+Suite result: ok. 15 passed; 0 failed; 0 skipped; finished in 4.44s (8.97s CPU time)
 Ran 28 tests for test/Rung.fork.t.sol:RungForkTest
 [PASS] test_aFriendCanRepayOnTimeAndTheLineDoubles() (gas: 727511)
 [PASS] test_aFriendRepayingLateDoesNotUnfreeze() (gas: 705532)
@@ -51,8 +51,8 @@ Ran 28 tests for test/Rung.fork.t.sol:RungForkTest
 [PASS] test_withdrawRevertsWhileCashIsOut() (gas: 1350502)
 [PASS] test_writeOffAfterDueFreezesAndKeepsNavHonest() (gas: 962814)
 [PASS] test_writtenOffDebtRepaidLaterReturnsToThePool() (gas: 972804)
-Suite result: ok. 28 passed; 0 failed; 0 skipped; finished in 4.03s (8.40s CPU time)
-Ran 2 test suites in 4.03s (8.04s CPU time): 43 tests passed, 0 failed, 0 skipped (43 total tests)
+Suite result: ok. 28 passed; 0 failed; 0 skipped; finished in 4.66s (7.05s CPU time)
+Ran 2 test suites in 4.66s (9.10s CPU time): 43 tests passed, 0 failed, 0 skipped (43 total tests)
 ```
 
 ## The tests can fail
@@ -63,7 +63,7 @@ Each guard was removed in turn and the suite run. The original source was then r
 |---|---|---|
 | Agent ID gate removed from statusOf | 42 tests passed, 1 failed | test_walletWithoutAgentIdIsRefused |
 | frozen check removed from statusOf | 38 tests passed, 5 failed | test_aFriendRepayingLateDoesNotUnfreeze, test_frozenHandleCannotBorrow, test_lateRepayClearsTheDebtButFreezesTheHandle, test_writeOffAfterDueFreezesAndKeepsNavHonest, test_writtenOffDebtRepaidLaterReturnsToThePool |
-| on-time check removed from repay | 38 tests passed, 5 failed | test_H1_holdADayThenRepayOnTimeClimbs, test_H1_lateDustRepayStillFreezes, test_aFriendRepayingLateDoesNotUnfreeze, test_frozenHandleCannotBorrow, test_lateRepayClearsTheDebtButFreezesTheHandle |
+| on-time check removed from repay | 38 tests passed, 5 failed | test_aFriendRepayingLateDoesNotUnfreeze, test_frozenHandleCannotBorrow, test_lateRepayClearsTheDebtButFreezesTheHandle, test_H1_holdADayThenRepayOnTimeClimbs, test_H1_lateDustRepayStillFreezes |
 | line cap removed | 42 tests passed, 1 failed | test_onTimeRepayDoublesLineToTheCap |
 | writeOff allowed before the due time | 42 tests passed, 1 failed | test_writeOffAfterDueFreezesAndKeepsNavHonest |
 | pool value read from raw token balance (donation inflation) | 42 tests passed, 1 failed | test_inflationAttackFails |
