@@ -1,5 +1,6 @@
 import { useLoad } from '../hooks.ts';
-import { ago, CLIMB_RULE, fmtNum, fmtUsdt, RUNGS, STATUS_TEXT } from '../lib.ts';
+import { ago, CLIMB_RULE, fmtNum, fmtUsdt, hasAmount, KIND_LABEL, RUNGS, STATUS_TEXT } from '../lib.ts';
+import { Join } from '../join.tsx';
 import { loadPool, type RungHandles } from '../data.ts';
 import { CardSkeleton, Empty, ErrorBox, Stamp, Stat } from '../ui.tsx';
 import { WalletCheck } from '../check.tsx';
@@ -74,6 +75,10 @@ export function Home({ addr }: { addr: string }) {
         </div>
 
         <div className="lg:col-start-1 lg:row-start-2">
+          <Join count={pool?.distinctHandles} onJoined={reload} />
+        </div>
+
+        <div className="lg:col-start-1 lg:row-start-3">
           <section aria-labelledby="pool-h">
             <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="pool-h" className="text-2xl font-bold tracking-tight">
@@ -98,7 +103,7 @@ export function Home({ addr }: { addr: string }) {
           </section>
         </div>
 
-        <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-24">
+        <div className="lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:sticky lg:top-24">
           <Ladder rungs={rungs} loading={loading && !pool} />
         </div>
       </section>
@@ -125,10 +130,10 @@ export function Home({ addr }: { addr: string }) {
               <li key={i} className="flex items-baseline justify-between gap-4 px-5 py-3">
                 <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">
                   {f.handle ? `${f.handle}.ai` : 'an Agent ID'}{' '}
-                  <span className={f.kind === 'RepaidOnTime' ? 'font-semibold text-good' : 'font-normal text-soft'}>{f.kind === 'WrittenOff' ? 'was written off' : f.kind === 'Borrowed' ? 'borrowed' : f.kind === 'RepaidLate' ? 'repaid late' : 'repaid on time'}</span>
+                  <span className={f.kind === 'RepaidOnTime' ? 'font-semibold text-good' : 'font-normal text-soft'}>{f.kind === 'WrittenOff' ? 'was written off' : KIND_LABEL[f.kind]}</span>
                 </span>
                 <span className="num shrink-0 text-sm text-soft">
-                  {f.kind !== 'WrittenOff' && `${fmtUsdt(f.amount)} USDT · `}
+                  {hasAmount(f.kind) && `${fmtUsdt(f.amount)} USDT · `}
                   {ago(f.time, pool.now)}
                 </span>
               </li>
@@ -138,7 +143,7 @@ export function Home({ addr }: { addr: string }) {
       )}
       {pool && pool.feed.length === 0 && !loading && (
         <section>
-          <Empty>No activity yet. The first borrow writes the first line.</Empty>
+          <Empty>No activity yet. The first join or borrow writes the first line.</Empty>
         </section>
       )}
 

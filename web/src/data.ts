@@ -27,6 +27,7 @@ export type Pool = {
   frozenCount: number;
   totalShares: bigint;
   nav: bigint;
+  distinctHandles: number;
   feed: FeedItem[];
   rungs: RungHandles[];
   now: number;
@@ -112,7 +113,9 @@ export async function readFeed(limit: number): Promise<FeedItem[]> {
 
 async function readRungs(events: ChainEvent[]): Promise<RungHandles[]> {
   const seen = new Set<string>();
+  // a join is not a loan: only borrowing activity puts a handle on the ladder
   const actors = events.filter((e) => {
+    if (KIND[e.kind] === 'Joined') return false;
     const key = e.who.toLowerCase();
     if (seen.has(key)) return false;
     seen.add(key);
@@ -151,10 +154,12 @@ export async function loadFeed(limit: number): Promise<FeedPage> {
 }
 
 export async function loadPool(feedLimit = 8): Promise<Pool> {
-  const [stats, nav, events, head] = await Promise.all([
+  const [stats, nav, distinctHandles, events, head] = await Promise.all([
     client.readContract({ address: rung(), abi: rungAbi, functionName: 'poolStats' }),
     client.readContract({ address: rung(), abi: rungAbi, functionName: 'nav' }),
-    readEvents(Math.max(feedLimit, 50)),
+    client.readContract({ address: rung(), abi: rungAbi, functionName: 'distinctHandles' }),
+    // wide enough that a run of joins does not push borrowers off the ladder
+    readEvents(Math.max(feedLimit, 200)),
     client.getBlock(),
   ]);
   const feed: FeedItem[] = events.slice(0, feedLimit).map((e) => ({
@@ -176,6 +181,7 @@ export async function loadPool(feedLimit = 8): Promise<Pool> {
     frozenCount: Number(stats.frozenCount),
     totalShares: stats.totalShares,
     nav,
+    distinctHandles: Number(distinctHandles),
     feed,
     rungs,
     now: Number(head.timestamp),

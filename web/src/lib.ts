@@ -24,7 +24,7 @@ export const STATUS_TEXT: Record<StatusName, string> = {
 };
 
 // Mirrors Rung.Activity order.
-export const KIND = ['Borrowed', 'RepaidOnTime', 'RepaidLate', 'WrittenOff'] as const;
+export const KIND = ['Borrowed', 'RepaidOnTime', 'RepaidLate', 'WrittenOff', 'Joined'] as const;
 export type KindName = (typeof KIND)[number];
 
 export const KIND_LABEL: Record<KindName, string> = {
@@ -32,7 +32,14 @@ export const KIND_LABEL: Record<KindName, string> = {
   RepaidOnTime: 'repaid on time',
   RepaidLate: 'repaid late',
   WrittenOff: 'written off',
+  Joined: 'joined',
 };
+
+/** Joins and write-offs read without an amount. */
+export const hasAmount = (kind: KindName) => kind !== 'WrittenOff' && kind !== 'Joined';
+
+export const JOIN_GOAL = 30;
+export const joinPrompt = 'Use the rung skill to join Rung on BNB Chain with my Agentic Wallet';
 
 // Mirrors Rung.TERM (72 hours) and Rung.MIN_HOLD (24 hours) in contracts/src/Rung.sol.
 export const TERM_SECONDS = 72 * 3600;
@@ -120,16 +127,15 @@ export const repayPrompt = (address: string) =>
 /** CLI commands from the rung skill, shown for users who run it by hand. */
 export const rungCommand = (cmd: string) => `node skill/rung/scripts/rung.mjs ${cmd}`;
 
-/** Walks a viem error chain for a Rung Locked(uint256) revert and returns the unlock timestamp. */
-export function lockedUntilFromError(e: unknown): bigint | undefined {
+/** Walks a viem error chain for a Rung custom error. */
+export function rungRevert(e: unknown): { errorName: string; args?: readonly unknown[] } | undefined {
   let cur: unknown = e;
   for (let i = 0; i < 8 && cur && typeof cur === 'object'; i++) {
     const err = cur as { errorName?: string; args?: unknown[]; data?: unknown; cause?: unknown };
-    if (err.errorName === 'Locked' && typeof err.args?.[0] === 'bigint') return err.args[0];
-    if (typeof err.data === 'string' && (err.data as string).startsWith('0x') && (err.data as string).length > 10) {
+    if (err.errorName) return { errorName: err.errorName, args: err.args };
+    if (typeof err.data === 'string' && err.data.startsWith('0x') && err.data.length >= 10) {
       try {
-        const d = decodeErrorResult({ abi: rungAbi, data: err.data as Hex });
-        if (d.errorName === 'Locked') return d.args?.[0] as bigint;
+        return decodeErrorResult({ abi: rungAbi, data: err.data as Hex });
       } catch {
         /* not a Rung revert payload */
       }
@@ -138,6 +144,19 @@ export function lockedUntilFromError(e: unknown): bigint | undefined {
   }
   return undefined;
 }
+
+/** The unlock timestamp from a Locked(uint256) revert. */
+export function lockedUntilFromError(e: unknown): bigint | undefined {
+  const r = rungRevert(e);
+  return r?.errorName === 'Locked' && typeof r.args?.[0] === 'bigint' ? r.args[0] : undefined;
+}
+
+const JOIN_ERRORS: Record<string, string> = {
+  NoAgentId: 'This wallet holds no Agent ID. If your Agent ID lives in your Agentic Wallet, ask your agent to join.',
+  AlreadyJoined: 'This Agent ID has already joined Rung.',
+  HandleFrozen: 'This Agent ID is frozen after a late loan and cannot join.',
+};
+export const joinErrorText = (e: unknown): string | undefined => JOIN_ERRORS[rungRevert(e)?.errorName ?? ''];
 
 export const lockedMessage = (until: bigint) =>
   `Withdrawals unlock at ${fmtDateTime(Number(until))}. Backer shares stay locked for 72 hours after each fund.`;

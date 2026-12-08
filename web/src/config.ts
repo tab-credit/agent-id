@@ -8,6 +8,8 @@ const files = import.meta.glob('../../deployments/*.json', { eager: true, import
 export const CHAIN_ID = Number(import.meta.env.VITE_CHAIN_ID || 56);
 const dep = Object.values(files).find((d) => d.chainId === CHAIN_ID);
 
+// the build writes agent-brief.txt exactly when deployments/bsc.json exists (see agent-brief.mjs)
+export const HAS_BRIEF = '../../deployments/bsc.json' in files;
 export const RUNG = (import.meta.env.VITE_RUNG_ADDRESS || dep?.rung) as `0x${string}` | undefined;
 // Only the team's own Agent ID wallet may be the example: showing a stranger's line is a wallet lookup.
 export const EXAMPLE_BORROWER = (import.meta.env.VITE_EXAMPLE_BORROWER || dep?.exampleBorrower || '') as `0x${string}` | '';

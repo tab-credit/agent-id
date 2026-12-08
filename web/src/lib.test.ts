@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ago, borrowPrompt, climbWindow, fmtUsdt, isAddr, nextLine, parseAmount, repayPrompt, rungCommand, STATUS, timeLeft } from './lib.ts';
+import { ago, borrowPrompt, climbWindow, fmtUsdt, isAddr, nextLine, parseAmount, repayPrompt, rungCommand, STATUS, timeLeft, hasAmount, joinErrorText, KIND, lockedUntilFromError } from './lib.ts';
+import { encodeErrorResult } from 'viem';
+import { rungAbi } from './abi.ts';
 
 test('status names mirror the contract enum order', () => {
   assert.deepEqual([...STATUS], ['CanBorrow', 'HasLoan', 'Overdue', 'Frozen', 'NoAgentId', 'PoolEmpty']);
@@ -67,4 +69,19 @@ test('climbWindow opens 24h after borrow and closes at the due time', () => {
   const w = climbWindow(dueAt);
   assert.equal(w.after, dueAt - 48 * 3600);
   assert.equal(w.before, dueAt);
+});
+
+test('feed kinds mirror the contract enum order and joins carry no amount', () => {
+  assert.deepEqual([...KIND], ['Borrowed', 'RepaidOnTime', 'RepaidLate', 'WrittenOff', 'Joined']);
+  assert.equal(hasAmount('Joined'), false);
+  assert.equal(hasAmount('Borrowed'), true);
+});
+
+test('Rung reverts decode from a viem error chain', () => {
+  const wrap = (data: string) => ({ cause: { cause: { data } } });
+  assert.match(joinErrorText(wrap(encodeErrorResult({ abi: rungAbi, errorName: 'HandleFrozen' }))) ?? '', /frozen/);
+  assert.match(joinErrorText(wrap(encodeErrorResult({ abi: rungAbi, errorName: 'AlreadyJoined' }))) ?? '', /already joined/);
+  assert.equal(joinErrorText(new Error('user rejected')), undefined);
+  assert.equal(lockedUntilFromError(wrap(encodeErrorResult({ abi: rungAbi, errorName: 'Locked', args: [123n] }))), 123n);
+  assert.equal(lockedUntilFromError(wrap(encodeErrorResult({ abi: rungAbi, errorName: 'NoLoan' }))), undefined);
 });

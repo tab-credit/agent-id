@@ -5,7 +5,7 @@ Locked design system. Pages defer to it.
 ## System
 - Genre: editorial utility. A paper slip handed to one person, now a credit ladder.
 - Theme: custom, "warm paper, ink, one rubber-stamp red".
-- Structure: hero states the ladder, pool stats live beside it, a public check answers one address, activity reads as a feed of slips, back the pool is the only write path.
+- Structure: hero states the ladder, pool stats live beside it, a public check answers one address, activity reads as a feed of slips, the two write paths are join (gas only, with a 30-bar meter of Agent IDs) and back the pool.
 
 ## Tokens
 - Paper e9e1cd page, f6f0e0 slip, e0d6bc sunken. Ink 1d1a15, ink-soft 5a5346, rule c9bd9c. Stamp b8321c (one job: the verdict stamp and errors).
@@ -21,7 +21,7 @@ One page-load move: slips settle in with a 40ms stagger (opacity and translateY 
 Plain sentences, verbs on buttons, answer first. Amounts carry units. No acronyms without a gloss the first time.
 
 ## Refusals
-No purple or violet gradient. No dark neon. No Inter. No card inside a card. No big-metric hero template. No token logos from unverified sources. The check page reads any address without connecting it; the only wallet connect lives on Back the pool.
+No purple or violet gradient. No dark neon. No Inter. No card inside a card. No big-metric hero template. No token logos from unverified sources. The check page reads any address without connecting it; a wallet connects only to join (home) or to back the pool.
 
 ## Structure sources
 Sablier tab strip and mono data, Merkl time-left column and row count, Binance Alpha key/value facts and pinned mobile action bar, Flighty two-line state then next step, Our World in Data serif display with a single red rule, Uniswap review sentence before signing.
