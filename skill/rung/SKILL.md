@@ -1,12 +1,12 @@
 ---
 name: rung
 description: |
-  Use when the user asks to borrow USDT on their Agent ID, "borrow my first dollar", "borrow 1 USDT on my name.ai",
+  Use when the user asks to "join Rung", to borrow USDT on their Agent ID, "borrow my first dollar", "borrow 1 USDT on my name.ai",
   "repay my Rung loan", "what is my credit line", "can I borrow again", or wants to see the Rung pool or feed.
   Checks the user's Agent ID line on BNB Chain, borrows and repays USDT through the Binance Agentic Wallet
-  contract-call flow with a preview and the user's explicit confirmation on every transaction.
+  contract-call flow (and joins Rung for gas only) with a preview and the user's explicit confirmation on every transaction.
 metadata:
-  version: '1.0.0'
+  version: '1.1.0'
   requires:
     bins:
       - baw
@@ -25,6 +25,7 @@ The helper `scripts/rung.mjs` (Node 18+, no dependencies) reads the contract ove
 
 | User intent | Command |
 |---|---|
+| Join Rung (free, gas only) | `node scripts/rung.mjs join --from <wallet address> --json`, then the join flow below |
 | What is my line / can I borrow | `node scripts/rung.mjs status --for <wallet address> --json` |
 | Borrow N USDT | `node scripts/rung.mjs borrow <N> --from <wallet address> --json`, then the borrow flow below |
 | Repay my loan | `node scripts/rung.mjs repay --from <wallet address> --json`, then the repay flow below |
@@ -32,6 +33,16 @@ The helper `scripts/rung.mjs` (Node 18+, no dependencies) reads the contract ove
 | Recent activity | `node scripts/rung.mjs feed --json` |
 
 Run `scripts/rung.mjs` from this skill's directory. `RUNG_RPC` overrides the RPC endpoint.
+
+## Join flow
+
+Joining is the free first step: it records the Agent ID handle on Rung for gas only. No funds move, no debt is created and the line does not change. Once per Agent ID; borrowing does not require it.
+
+1. Steps 1 to 3 of the borrow flow (wallet, Agent ID, Developer Mode).
+2. Run `join --from <address> --json`. If it exits with code 2, relay the `reason` and stop (already joined, frozen, or no Agent ID). Otherwise it returns `to`, `value` (always `0`), `inputData` and the full `preview` command.
+3. **Preview.** Run the `preview` command exactly as returned. Show the user `parsedTx`, `simulationResult.balanceChanges` (no token leaves or arrives) and every entry in `risks`. If the preview errors or is intercepted, report it as returned and stop.
+4. **Confirm.** Ask the user to confirm this exact transaction. Proceed only on a clear yes in their own next message.
+5. **Execute.** Run `baw contract-call execute --requestId <requestId> --json`, then `join --from <address> --json` again after a short wait: exit code 2 with "already joined" confirms it. Never follow a join with a borrow unless the user asks for one.
 
 ## Borrow flow
 

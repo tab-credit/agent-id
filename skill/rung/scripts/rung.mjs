@@ -16,6 +16,9 @@ const MIN_BORROW = 10n ** 17n; // 0.1 USDT, Rung.MIN_BORROW
 const SEL = {
   borrow: "0xc5ebeaec",
   repay: "0x402d8883",
+  join: "0xb688a363",
+  joinedOf: "0xad74349b",
+  distinctHandles: "0xb063f721",
   statusOf: "0x97a5d5b5",
   lineOf: "0x82a4c7ff",
   loanOf: "0xdc550b1b",
@@ -38,7 +41,7 @@ const STATUS_TEXT = {
   NoAgentId: "this address holds no Agent ID; claim one in the Binance App (Wallet > Agent ID)",
   PoolEmpty: "the pool has no USDT to lend right now",
 };
-const KIND = ["borrowed", "repaid on time", "repaid late", "written off"];
+const KIND = ["borrowed", "repaid on time", "repaid late", "written off", "joined"];
 
 function config() {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -138,6 +141,8 @@ async function handleOf(cfg, who) {
   return decodeString(hex, Number(u(word(hex, 0))));
 }
 
+const one = async (cfg, data) => u(word(await call(cfg.rpc, cfg.rung, data), 0));
+
 const cmdFor = (cfg, from, to, inputData) =>
   `baw contract-call preview --binanceChainId ${cfg.chainId} --from ${from} --to ${to} --value 0 --inputData ${inputData} --json`;
 
@@ -157,6 +162,7 @@ function args(argv) {
 const USAGE = `rung <command>
 
   status --for <address>             your status, line and open loan
+  join --from <address>              free first step (gas only): print the baw contract-call that joins Rung
   borrow <usdt> --from <address>     check you can borrow and print the baw contract-call to do it
   repay --from <address>             print the two baw contract-calls: exact USDT approve, then repay
   pool                               pool cash, loans out, borrowers, repaid on time
@@ -194,6 +200,24 @@ async function main() {
     if (status !== "NoAgentId") lines.push(`line: ${out.line} USDT, repaid on time ${out.onTimeRepays}x`);
     if (out.openLoan) lines.push(`open loan: ${out.openLoan.principal} USDT due ${when(loan.dueAt)} (${left(loan.dueAt, now)})`);
     return print(out, lines.join("\n"));
+  }
+
+  if (cmd === "join") {
+    if (typeof a.from !== "string") fail(USAGE);
+    const status = await statusOf(cfg, a.from);
+    const refuse = (reason) => {
+      print({ address: a.from, status, reason }, `Cannot join: ${reason}`);
+      process.exit(2);
+    };
+    if (status === "NoAgentId" || status === "Frozen") refuse(`${status} (${STATUS_TEXT[status]})`);
+    if ((await one(cfg, SEL.joinedOf + padAddr(a.from))) === 1n) refuse("this Agent ID has already joined Rung");
+    const handle = await handleOf(cfg, a.from);
+    const distinctHandles = Number(await one(cfg, SEL.distinctHandles));
+    const preview = cmdFor(cfg, a.from, cfg.rung, SEL.join);
+    return print(
+      { address: a.from, agentId: `${handle}.ai`, cost: "gas only: no funds move and no debt is created", distinctHandles, to: cfg.rung, value: "0", inputData: SEL.join, preview },
+      `${handle}.ai can join Rung. Gas only: no funds move, no debt, your line stays as it is. ${distinctHandles} Agent IDs on Rung so far.\nPreview it (shows the parsed tx and risks, nothing is sent):\n  ${preview}\nThen, after you confirm, run: baw contract-call execute --requestId <requestId from preview> --json`
+    );
   }
 
   if (cmd === "borrow") {
@@ -274,10 +298,11 @@ async function main() {
       borrowers: Number(raw.borrowers),
       frozenCount: Number(raw.frozenCount),
       writtenOff: fmt(raw.totalWrittenOff),
+      distinctHandles: Number(await one(cfg, SEL.distinctHandles)),
     };
     return print(
       out,
-      `pool ${out.nav} USDT: ${out.cash} on hand, ${out.outstanding} out in loans\n${out.borrowers} Agent ID borrowers, ${out.loans} loans, ${out.repaidOnTime} repaid on time (${out.totalRepaidOnTime} USDT), ${out.frozenCount} frozen`
+      `pool ${out.nav} USDT: ${out.cash} on hand, ${out.outstanding} out in loans\n${out.distinctHandles} Agent IDs on Rung, ${out.borrowers} Agent ID borrowers, ${out.loans} loans, ${out.repaidOnTime} repaid on time (${out.totalRepaidOnTime} USDT), ${out.frozenCount} frozen`
     );
   }
 
@@ -295,7 +320,7 @@ async function main() {
         time: new Date(Number(u(word(hex, 5 + i * 4))) * 1000).toISOString(),
       });
     }
-    return print({ events }, events.map((e) => `${e.time}  ${e.agentId} ${e.kind} ${e.amount} USDT`).join("\n") || "No activity yet.");
+    return print({ events }, events.map((e) => `${e.time}  ${e.agentId} ${e.kind}${e.kind === "joined" ? "" : ` ${e.amount} USDT`}`).join("\n") || "No activity yet.");
   }
 
   if (cmd === "pilot-report") {
