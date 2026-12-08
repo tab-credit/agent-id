@@ -24,6 +24,7 @@ interface IERC20 {
 /// another wallet. The registry's owner and signer keys decide who receives a handle; Rung trusts them.
 /// Backers fund the pool and hold shares of it. A backer's shares unlock 72 hours after their latest deposit.
 /// Backers fund loans; defaults reduce the pool; nothing in this contract promises a return.
+/// join() is a free first step for a holder: it puts the handle on the record and grants nothing, moves nothing.
 /// @dev No owner, no admin, no pause, no fee, no upgrade. Nobody can move pool funds except through
 /// borrow, repay, withdraw and fund. Pool accounting is internal (`cash` plus `totalOutstanding`), so
 /// USDT sent straight to the contract is not part of the pool and cannot be used to inflate the share
@@ -63,7 +64,8 @@ contract Rung {
         Borrowed,
         RepaidOnTime,
         RepaidLate,
-        WrittenOff
+        WrittenOff,
+        Joined
     }
 
     struct Activity {
@@ -98,6 +100,9 @@ contract Rung {
     uint256 public repaidOnTime;
     uint256 public borrowers;
     uint256 public frozenCount;
+    /// Handles that have joined or borrowed, each counted once, whichever came first.
+    uint256 public distinctHandles;
+    mapping(bytes32 => bool) private _joined;
 
     uint256 public totalShares;
     mapping(address => uint256) public shares;
@@ -108,6 +113,7 @@ contract Rung {
     mapping(address => uint64) public lockedUntil;
     uint256 private _lock = 1;
 
+    event Joined(bytes32 indexed handleHash, address indexed member, string handle);
     event Borrowed(bytes32 indexed handleHash, address indexed borrower, string handle, uint256 amount, uint256 dueAt);
     event Repaid(
         bytes32 indexed handleHash,
@@ -126,6 +132,9 @@ contract Rung {
     error BadAmount();
     error PoolShort(uint256 cash);
     error NoLoan();
+    error NoAgentId();
+    error HandleFrozen();
+    error AlreadyJoined();
     error Locked(uint256 until);
     error NotOverdue();
     error Illiquid(uint256 needed, uint256 cash);
@@ -147,6 +156,23 @@ contract Rung {
 
     // ---------------------------------------------------------------- borrowers
 
+    /// @notice Put your Agent ID handle on Rung. Costs gas only, moves no funds and changes no line, status or
+    /// debt. Once per handle. A frozen handle cannot join.
+    function join() external nonReentrant {
+        if (agentId.balanceOf(msg.sender) == 0) revert NoAgentId();
+        string memory handle = agentId.handleOf(msg.sender);
+        bytes32 h = keccak256(bytes(handle));
+        Borrower storage b = _borrowers[h];
+        if (b.frozen) revert HandleFrozen();
+        if (_joined[h]) revert AlreadyJoined();
+
+        _joined[h] = true;
+        // a handle that already borrowed was counted by its first borrow
+        if (b.line == 0) distinctHandles += 1;
+        _log(msg.sender, Kind.Joined, 0);
+        emit Joined(h, msg.sender, handle);
+    }
+
     /// @notice Borrow up to your line, interest free, due in 72 hours. The caller must hold an Agent ID,
     /// not be frozen and have no open loan. USDT goes to the caller.
     function borrow(uint256 amount) external nonReentrant {
@@ -159,6 +185,7 @@ contract Rung {
         if (b.line == 0) {
             b.line = FIRST_LINE;
             borrowers += 1;
+            if (!_joined[h]) distinctHandles += 1;
         }
         if (amount < MIN_BORROW || amount > b.line) revert BadAmount();
         if (amount > cash) revert PoolShort(cash);
@@ -320,6 +347,12 @@ contract Rung {
     function loanOf(address who) external view returns (Borrower memory b) {
         b = _borrowers[keccak256(bytes(agentId.handleOf(who)))];
         if (b.line == 0 && agentId.balanceOf(who) != 0) b.line = FIRST_LINE;
+    }
+
+    /// @notice Whether `who`'s handle has called join(). The rest of the handle's record (line, on-time
+    /// repayments, frozen flag) is loanOf(who).
+    function joinedOf(address who) external view returns (bool) {
+        return _joined[keccak256(bytes(agentId.handleOf(who)))];
     }
 
     function poolStats() external view returns (PoolStats memory) {

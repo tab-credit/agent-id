@@ -27,6 +27,12 @@ const MUTANTS = [
   ["minimum borrow removed", "amount < MIN_BORROW || amount > b.line", "amount == 0 || amount > b.line"],
   ["backer withdraw lock removed (JIT sandwich)", "        if (block.timestamp < lockedUntil[msg.sender]) revert Locked(lockedUntil[msg.sender]);\n", ""],
   ["zero-value withdraw allowed (orphan NAV)", "(totalShares + 1);\n        if (amount == 0) revert BadAmount();\n", "(totalShares + 1);\n"],
+  ["join: Agent ID gate removed", "        if (agentId.balanceOf(msg.sender) == 0) revert NoAgentId();\n", ""],
+  ["join: frozen handle allowed to join", "        if (b.frozen) revert HandleFrozen();\n", ""],
+  ["join: second join allowed", "        if (_joined[h]) revert AlreadyJoined();\n", ""],
+  ["join: a handle that already borrowed is counted again", "if (b.line == 0) distinctHandles += 1;", "distinctHandles += 1;"],
+  ["borrow: a handle that joined is counted again", "if (!_joined[h]) distinctHandles += 1;", "distinctHandles += 1;"],
+  ["borrow: a first borrow without a join is not counted", "            if (!_joined[h]) distinctHandles += 1;\n", ""],
 ];
 
 function forge() {

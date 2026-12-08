@@ -400,6 +400,114 @@ contract RungForkTest is Test {
         vm.stopPrank();
     }
 
+    // ----------------------------------------------------------------------- join
+
+    function test_joinRecordsTheHandleForGasOnly() public {
+        _fund(backer, 300 ether);
+        string memory handle = AGENT_ID.handleOf(HOLDER_A);
+        uint256 usdtBefore = USDT.balanceOf(HOLDER_A);
+        assertFalse(rung.joinedOf(HOLDER_A));
+        assertEq(rung.distinctHandles(), 0);
+
+        vm.expectEmit(true, true, false, true);
+        emit Rung.Joined(keccak256(bytes(handle)), HOLDER_A, handle);
+        vm.prank(HOLDER_A);
+        rung.join();
+
+        assertTrue(rung.joinedOf(HOLDER_A));
+        assertEq(rung.distinctHandles(), 1);
+        // no credit rule moved: same line, same status, same record, same money, nobody counted as a borrower
+        assertEq(rung.lineOf(HOLDER_A), 1 ether);
+        assertEq(uint8(_status(HOLDER_A)), uint8(Rung.Status.CanBorrow));
+        Rung.Borrower memory b = rung.loanOf(HOLDER_A);
+        assertEq(b.principal, 0);
+        assertEq(b.dueAt, 0);
+        assertEq(b.onTimeRepays, 0);
+        assertFalse(b.frozen);
+        assertEq(USDT.balanceOf(HOLDER_A), usdtBefore);
+        assertEq(rung.poolStats().borrowers, 0);
+        assertEq(rung.poolStats().loans, 0);
+        assertEq(rung.nav(), 300 ether);
+
+        Rung.Activity[] memory feed = rung.recentEvents(1);
+        assertEq(feed[0].who, HOLDER_A);
+        assertEq(uint8(feed[0].kind), uint8(Rung.Kind.Joined));
+        assertEq(feed[0].amount, 0);
+    }
+
+    function test_joinNeedsNoPoolCash() public {
+        vm.prank(HOLDER_A);
+        rung.join();
+        assertEq(rung.distinctHandles(), 1);
+    }
+
+    function test_joinTwiceReverts() public {
+        vm.startPrank(HOLDER_A);
+        rung.join();
+        vm.expectRevert(Rung.AlreadyJoined.selector);
+        rung.join();
+        vm.stopPrank();
+        assertEq(rung.distinctHandles(), 1);
+        assertEq(rung.eventCount(), 1);
+    }
+
+    function test_joinWithoutAgentIdReverts() public {
+        vm.prank(farmer);
+        vm.expectRevert(Rung.NoAgentId.selector);
+        rung.join();
+        assertEq(rung.distinctHandles(), 0);
+    }
+
+    function test_frozenHandleCannotJoin() public {
+        _fund(backer, 300 ether);
+        _borrow(HOLDER_B, 1 ether);
+        vm.warp(block.timestamp + 72 hours + 1);
+        rung.writeOff(HOLDER_B);
+
+        vm.prank(HOLDER_B);
+        vm.expectRevert(Rung.HandleFrozen.selector);
+        rung.join();
+        assertFalse(rung.joinedOf(HOLDER_B));
+        assertEq(rung.distinctHandles(), 1, "counted by its borrow, once");
+    }
+
+    function test_joinThenBorrowCountsTheHandleOnce() public {
+        _fund(backer, 300 ether);
+        vm.prank(HOLDER_A);
+        rung.join();
+        _borrow(HOLDER_A, 1 ether);
+        assertEq(rung.distinctHandles(), 1);
+        assertEq(rung.poolStats().borrowers, 1);
+    }
+
+    function test_borrowThenJoinCountsTheHandleOnce() public {
+        _fund(backer, 300 ether);
+        _borrow(HOLDER_A, 1 ether);
+        assertEq(rung.distinctHandles(), 1, "a first borrow counts without a join");
+        assertFalse(rung.joinedOf(HOLDER_A));
+        vm.prank(HOLDER_A);
+        rung.join();
+        assertTrue(rung.joinedOf(HOLDER_A));
+        assertEq(rung.distinctHandles(), 1);
+        // the open loan is untouched, and later loans do not count the handle again
+        assertEq(rung.loanOf(HOLDER_A).principal, 1 ether);
+        vm.warp(block.timestamp + 1 days);
+        _repay(HOLDER_A, 1 ether);
+        _borrow(HOLDER_A, 2 ether);
+        assertEq(rung.distinctHandles(), 1);
+    }
+
+    function test_distinctHandlesCountsEachHandle() public {
+        _fund(backer, 300 ether);
+        vm.prank(HOLDER_A);
+        rung.join();
+        _borrow(HOLDER_B, 1 ether);
+        vm.prank(HOLDER_C);
+        rung.join();
+        assertEq(rung.distinctHandles(), 3);
+        assertEq(rung.poolStats().borrowers, 1);
+    }
+
     // ----------------------------------------------------------------------- feed
 
     function test_feedListsLatestFirst() public {
