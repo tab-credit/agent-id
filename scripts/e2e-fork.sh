@@ -24,7 +24,8 @@ HOLDER_C=0x23eb54721e7434181dD69f312Dd1C74bb5Fe4A45
 FARMER=0x000000000000000000000000000000000000bEEF
 CLI="node skill/rung/scripts/rung.mjs"
 
-anvil --fork-url "$FORK_URL" --chain-id 31337 --port $PORT --silent &
+# public fork RPCs rate limit: pace the requests and back off instead of failing the run
+anvil --fork-url "$FORK_URL" --chain-id 31337 --port $PORT --silent --retries 12 --fork-retry-backoff 1500 --compute-units-per-second 100 &
 ANVIL=$!
 trap 'kill $ANVIL 2>/dev/null || true' EXIT
 for _ in $(seq 1 60); do cast block-number --rpc-url $RPC >/dev/null 2>&1 && break; sleep 0.5; done
