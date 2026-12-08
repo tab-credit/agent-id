@@ -5,7 +5,7 @@
 #        EXPECT_REGISTRY, EXPECT_SIGNER, EXPECT_OWNER: addresses you took from outside the deployment JSON (the
 #        Agent ID announcement, BscScan, the SPACE ID team). Each one that is set must equal what the chain says;
 #        without them the config's own pin is the only reference.
-# Asserts the five pilot constants on the deployed contract, that its registry and USDT are the ones in the
+# Asserts the five pilot constants on the deployed contract, that join() and distinctHandles() answer, that its registry and USDT are the ones in the
 # config, and that the registry's live signer is the pinned one; prints the pool size 4 USDT of exposure per
 # Agent ID needs. Exits non-zero on any miss.
 set -euo pipefail
@@ -33,6 +33,10 @@ is first "$(call "$RUNG" 'FIRST_LINE()(uint256)')" 1000000000000000000 "first li
 is min "$(call "$RUNG" 'MIN_BORROW()(uint256)')" 100000000000000000 "minimum loan is 0.1 USDT"
 is term "$(call "$RUNG" 'TERM()(uint256)')" 259200 "backer lock and loan term are 72 h (259200 s)"
 is hold "$(call "$RUNG" 'MIN_HOLD()(uint256)')" 86400 "MIN_HOLD is 24 h (86400 s)"
+# join(): the free first step. A wallet with no Agent ID must be refused with NoAgentId, which only a contract that has join() can answer.
+HANDLES=$(call "$RUNG" 'distinctHandles()(uint256)' 2>/dev/null) && ok "distinctHandles() reads $HANDLES" || bad "no distinctHandles() on the contract"
+JOIN=$(cast call --rpc-url "$RPC" --from 0x000000000000000000000000000000000000dEaD "$RUNG" 'join()' 2>&1 || true)
+echo "$JOIN" | grep -qE "$(cast sig 'NoAgentId()')|NoAgentId" && ok "join() exists and refuses a wallet without an Agent ID" || bad "join() did not answer NoAgentId: $JOIN"
 is registry "$(call "$RUNG" 'agentId()(address)')" "$AGENT_ID" "Rung's registry is the config's Agent ID"
 is usdt "$(call "$RUNG" 'usdt()(address)')" "$USDT" "Rung lends the config's USDT"
 is signer "$(call "$AGENT_ID" 'signer()(address)')" "$SIGNER" "the registry's live signer is the pinned signer"

@@ -20,6 +20,7 @@ USDT_WHALE=${USDT_WHALE:-0xF977814e90dA44bFA03b6295A0616a897441aceC}
 BACKER2=0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65
 HOLDER_A=0xDf9fADB31CbBb4674811daEBd49A7d920D37fE8D
 HOLDER_B=0xe3b273b4f2fAb5990E20a045B7e3608C2174FE24
+HOLDER_C=0x23eb54721e7434181dD69f312Dd1C74bb5Fe4A45
 FARMER=0x000000000000000000000000000000000000bEEF
 CLI="node skill/rung/scripts/rung.mjs"
 
@@ -45,6 +46,9 @@ send() { cast send --rpc-url $RPC --unlocked --from "$@" >/dev/null; }
 refused() { local rc=0; "$@" || rc=$?; check "$rc" 2 "CLI refuses ($*)"; }
 # the chain must revert
 warp() { cast rpc --rpc-url $RPC evm_increaseTime "$1" >/dev/null && cast rpc --rpc-url $RPC evm_mine >/dev/null; }
+# the chain must refuse this call with this exact custom error: revertsWith <error signature> <from> <function>
+revertsWith() { local out; out=$(cast call --rpc-url $RPC --from "$2" $RUNG "$3" 2>&1 || true); if echo "$out" | grep -qE "$(cast sig "$1")|${1%%(*}"; then echo "PASS: contract reverts $1"; else die "expected $1, got: $out"; fi; }
+count() { rung 'distinctHandles()(uint256)'; }
 reverts() { if send "$@" >/dev/null 2>&1; then die "tx went through: $*"; else echo "PASS: contract reverts"; fi; }
 
 step "deploy Rung"
@@ -58,6 +62,32 @@ export RUNG_ADDRESS=$RUNG RUNG_RPC=$RPC
 step "launch preflight on the fresh deployment (read only)"
 EXPECT_REGISTRY=$AGENT_ID RUNG_RPC=$RPC ./scripts/pilot-preflight.sh deployments/31337.json
 if EXPECT_SIGNER=0x000000000000000000000000000000000000dEaD RUNG_RPC=$RPC ./scripts/pilot-preflight.sh deployments/31337.json >/dev/null; then die "preflight passed with a wrong EXPECT_SIGNER"; else echo "PASS: preflight fails on a wrong EXPECT_SIGNER"; fi
+
+step "holders A and C join for gas only, before the pool holds a cent, with the CLI's calldata"
+check "$(count)" 0 "nobody on Rung yet"
+unlock $HOLDER_A; unlock $HOLDER_C
+$CLI join --from $HOLDER_C
+JOIN=$($CLI join --from $HOLDER_C --json | jget inputData)
+C0=$(usdt $HOLDER_C)
+send $HOLDER_C $RUNG $JOIN
+check "$(count)" 1 "C counted"
+check "$(rung 'joinedOf(address)(bool)' $HOLDER_C)" true "C is recorded as joined"
+check "$(usdt $HOLDER_C)" "$C0" "joining moved no USDT"
+check "$(rung 'lineOf(address)(uint256)' $HOLDER_C)" 1000000000000000000 "joining left the line at 1 USDT"
+send $HOLDER_A $RUNG $JOIN
+check "$(count)" 2 "A counted"
+check "$(rung 'borrowers()(uint256)')" 0 "a join is not a borrow"
+refused $CLI join --from $HOLDER_C
+reverts $HOLDER_C $RUNG $JOIN
+revertsWith 'AlreadyJoined()' $HOLDER_C 'join()'
+check "$(count)" 2 "a second join counts nothing"
+refused $CLI join --from $FARMER
+revertsWith 'NoAgentId()' $FARMER 'join()'
+
+step "the agent brief generated from the deployment carries the same calldata the CLI builds"
+BRIEF=$(node web/agent-brief.mjs deployments/31337.json)
+has() { if echo "$BRIEF" | grep -qF -- "--to $(echo $1 | tr A-F a-f) --value 0 --inputData $2 --json"; then echo "PASS: brief has $3"; else die "brief is missing $3"; fi; }
+has $RUNG $JOIN "join"
 
 step "backer funds the pool with 300 USDT (exact approval)"
 unlock $USDT_WHALE; unlock $BACKER
@@ -75,12 +105,14 @@ $CLI borrow 1 --from $HOLDER_A
 INPUT=$($CLI borrow 1 --from $HOLDER_A --json | jget inputData)
 echo "inputData: $INPUT"
 
+has $RUNG $INPUT "borrow 1 USDT"
+
 step "holder A sends exactly that calldata (what baw contract-call execute broadcasts)"
-unlock $HOLDER_A
 A0=$(usdt $HOLDER_A)
 send $HOLDER_A $RUNG $INPUT
 check "$(delta $A0 $(usdt $HOLDER_A))" 1000000000000000000 "holder A received exactly 1 USDT"
 check "$(rung 'statusOf(address)(uint8)' $HOLDER_A)" 1 "status HasLoan"
+check "$(count)" 2 "A joined, then borrowed: still counted once"
 $CLI status --for $HOLDER_A
 
 step "second borrow while the first is open"
@@ -97,6 +129,8 @@ $CLI repay --from $HOLDER_A
 REPAY=$($CLI repay --from $HOLDER_A --json)
 APPROVE_TO=$(echo "$REPAY" | jget steps.0.to); APPROVE_DATA=$(echo "$REPAY" | jget steps.0.inputData)
 REPAY_TO=$(echo "$REPAY" | jget steps.1.to); REPAY_DATA=$(echo "$REPAY" | jget steps.1.inputData)
+has $APPROVE_TO $APPROVE_DATA "the exact 1 USDT approval"
+has $REPAY_TO $REPAY_DATA "repay"
 check "$APPROVE_TO" "$(echo $USDT | tr A-F a-f)" "step 1 targets the USDT contract"
 check "$REPAY_TO" "$(echo $RUNG | tr A-F a-f)" "step 2 targets Rung"
 send $HOLDER_A $APPROVE_TO $APPROVE_DATA
@@ -124,6 +158,12 @@ INPUTB=$($CLI borrow 1 --from $HOLDER_B --json | jget inputData)
 B0=$(usdt $HOLDER_B)
 send $HOLDER_B $RUNG $INPUTB
 check "$(delta $B0 $(usdt $HOLDER_B))" 1000000000000000000 "holder B received exactly 1 USDT"
+check "$(count)" 3 "B's first borrow counted without a join"
+
+step "holder B joins after borrowing: recorded, not counted twice"
+send $HOLDER_B $RUNG $JOIN
+check "$(rung 'joinedOf(address)(bool)' $HOLDER_B)" true "B is recorded as joined"
+check "$(count)" 3 "still 3 handles on Rung"
 
 step "wallet without Agent ID"
 unlock $FARMER
@@ -162,12 +202,17 @@ $CLI status --for $HOLDER_B
 refused $CLI borrow 1 --from $HOLDER_B
 reverts $HOLDER_B $RUNG $INPUTB
 reverts $KEEPER $RUNG 'writeOff(address)' $HOLDER_B
+refused $CLI join --from $HOLDER_B
+revertsWith 'HandleFrozen()' $HOLDER_B 'join()'
+check "$(count)" 3 "a frozen handle adds nothing"
 
 step "final state (CLI)"
 $CLI feed
 $CLI pool
 POOL=$($CLI pool --json)
 check "$(echo "$POOL" | jget borrowers)" 2 "2 Agent ID borrowers"
+check "$(echo "$POOL" | jget distinctHandles)" 3 "3 Agent IDs on Rung"
+check "$($CLI feed --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).events.filter(e=>e.kind==='joined').length))")" 3 "feed shows 3 joins"
 check "$(echo "$POOL" | jget frozenCount)" 1 "1 frozen Agent ID"
 check "$(echo "$POOL" | jget repaidOnTime)" 1 "1 loan repaid on time"
 check "$(echo "$POOL" | jget loans)" 3 "3 loans made"
