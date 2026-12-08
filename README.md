@@ -2,6 +2,8 @@
 
 **Borrow 1 USDT on your name.ai. Repay it, your line doubles.**
 
+Live on BNB Chain: [rung-credit.vercel.app](https://rung-credit.vercel.app) · contract [`0xa5A063e684D36f9CdE0f5122693085609a68Af4f`](https://bscscan.com/address/0xa5A063e684D36f9CdE0f5122693085609a68Af4f#code) (verified on BscScan)
+
 Rung is a BNB Chain contract that lends USDT to Agent ID holders. Every holder starts with a 1 USDT line, interest free, due in 72 hours. Hold the loan at least a day, repay the full line on time, and your line doubles: 1, 2, 4 USDT. A smaller loan, or a repayment inside the first day, keeps the line, and the smallest loan is 0.1 USDT, so tiny or same-block loans cannot farm the ladder. A late repayment freezes that Agent ID for good. The record is keyed on the holder's Agent ID handle, which is soulbound: it cannot move to another wallet, and a wallet that holds one cannot take a second. That gives one line per handle, a worst-case exposure of 4 USDT per handle, and a sybil cost of one Binance account per handle. The registry's owner and signer keys decide who receives a handle and Rung trusts them, so a new line needs a new handle on a new wallet.
 
 - Join for gas only: one call puts your Agent ID on Rung, moves no funds and creates no debt. The home page counts Agent IDs on Rung live from the chain.
@@ -33,7 +35,7 @@ Tell your agent **"Join Rung"**: it runs `node scripts/rung.mjs join --from <you
 
 ```bash
 npx skills add binance/binance-skills-hub/skills/binance-web3/binance-agentic-wallet   # baw wallet skill
-npx skills add <this repo>/skill/rung                                                  # Rung skill
+npx skills add https://github.com/oldcodeeeee/agent-id-hackathon-28ac57/skill/rung                                                  # Rung skill
 ```
 
 Then tell your agent: **"Borrow my first dollar."** It runs this flow from [`skill/rung/SKILL.md`](skill/rung/SKILL.md):

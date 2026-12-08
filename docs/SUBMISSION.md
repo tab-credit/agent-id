@@ -9,10 +9,10 @@ Rung
 Borrow 1 USDT on your name.ai. Repay it, your line doubles.
 
 ## Website
-The deployed `web/` app (static build: `cd web && npm run build`, serve `web/dist`).
+https://rung-credit.vercel.app (agent commands at https://rung-credit.vercel.app/agent-brief.txt)
 
 ## Contract address(es)
-Rung on BNB Chain mainnet, as recorded in `deployments/bsc.json` (`rung` field) by `contracts/script/Deploy.s.sol`. Source verified on BscScan.
+Rung on BNB Chain mainnet: `0xa5A063e684D36f9CdE0f5122693085609a68Af4f` (https://bscscan.com/address/0xa5A063e684D36f9CdE0f5122693085609a68Af4f#code), source verified on BscScan (exact match), deployed at block 138220507.
 The lent asset is BSC USDT (0x55d398326f99059fF775485246999027B3197955), listed as well.
 
 ## Agent ID usage description
@@ -25,7 +25,7 @@ Agent ID is the core of Rung. A holder's first step is `join()`: gas only, once 
 4. Tell the agent "repay my Rung loan". Confirm the exact-amount approval, then the repayment. Held a day and repaid on time, the line doubles.
 
 ## Open source repository
-This repository (MIT). Contract source, fork tests, mutation proof, e2e script and saved evidence included.
+https://github.com/oldcodeeeee/agent-id-hackathon-28ac57 (MIT). Contract source, fork tests, mutation proof, e2e script and saved evidence included.
 
 ## Owner permissions disclosure
 None. Rung has no owner, admin, pause, mint, fee or upgrade path. Nobody can freeze or unfreeze an Agent ID except through the repayment rules in the contract, and nobody can withdraw pool funds except backers redeeming their own shares.
