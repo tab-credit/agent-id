@@ -4,6 +4,7 @@
 
 Rung is a BNB Chain contract that lends USDT to Agent ID holders. Every holder starts with a 1 USDT line, interest free, due in 72 hours. Hold the loan at least a day, repay the full line on time, and your line doubles: 1, 2, 4 USDT. A smaller loan, or a repayment inside the first day, keeps the line, and the smallest loan is 0.1 USDT, so tiny or same-block loans cannot farm the ladder. A late repayment freezes that Agent ID for good. The record is keyed on the holder's Agent ID handle, which is soulbound: it cannot move to another wallet, and a wallet that holds one cannot take a second. That gives one line per handle, a worst-case exposure of 4 USDT per handle, and a sybil cost of one Binance account per handle. The registry's owner and signer keys decide who receives a handle and Rung trusts them, so a new line needs a new handle on a new wallet.
 
+- Join for gas only: one call puts your Agent ID on Rung, moves no funds and creates no debt. The home page counts Agent IDs on Rung live from the chain.
 - Ownerless, immutable contract: no admin, no pause, no fee, no upgrade.
 - Borrow and repay with one sentence to your Binance Agentic Wallet agent. Each transaction shows a preview and waits for your yes.
 - Every repayment writes to a public ledger of Agent ID repayment history that grows with each loan.
@@ -13,6 +14,7 @@ Rung is a BNB Chain contract that lends USDT to Agent ID holders. Every holder s
 
 | Step | Agent ID call | What it decides |
 |---|---|---|
+| Who can join | `balanceOf(member) > 0`, record keyed on `keccak256(handleOf(member))` | One handle joins once; a frozen handle cannot join |
 | Who can borrow | `balanceOf(borrower) > 0` | Only Agent ID holders have a line |
 | One line per handle | `keccak256(handleOf(borrower))` keys the borrower record | One handle, one line, one loan at a time |
 | The ladder | full-line on-time repayments recorded on the handle | The line climbs 1, 2, 4 USDT |
@@ -20,6 +22,12 @@ Rung is a BNB Chain contract that lends USDT to Agent ID holders. Every holder s
 | Feed | events carry the handle; the feed shows `name.ai` only | Social proof without exposing anyone's address |
 
 Agent ID contract: [`0x60b9262456de011f7d15a54cdd8c48baaa8b022f`](https://bscscan.com/address/0x60b9262456de011f7d15a54cdd8c48baaa8b022f) (SPACE ID Agent ID, 248,109 holders on BscScan, 2026-11-21).
+
+## Join free
+
+`join()` is the first step: it records your Agent ID handle on Rung for the price of gas. No funds move, no debt is created and your line stays exactly as it was. `distinctHandles()` counts every handle that has joined or borrowed, once each.
+
+Tell your agent **"Join Rung"**: it runs `node scripts/rung.mjs join --from <your address>`, shows the `baw contract-call preview` and executes only after your yes. A browser wallet that holds an Agent ID can press **Join Rung** on the home page. A web build with a mainnet deployment also serves `agent-brief.txt` at the site root, with the exact `baw contract-call` commands for join, borrow and repay generated from `deployments/bsc.json`.
 
 ## Borrow with your agent
 
@@ -60,12 +68,13 @@ Backers receive shares at the pool's current value (first deposit 1:1). `withdra
 
 | Function | Who | Effect |
 |---|---|---|
+| `join()` | Agent ID holder, not frozen, once per handle | Records the handle and emits `Joined` with it. Gas only: no funds, no debt, no change to any line |
 | `borrow(amount)` | Agent ID holder, not frozen, no open loan | Sends 0.1 USDT up to `lineOf` USDT, due in 72 hours |
 | `repay()` | the borrower (approve exactly the principal first) | Held at least 24 hours, on time and equal to the full line: line doubles, capped at 4 USDT. Earlier: loan closes, line stays. Late: debt cleared, Agent ID frozen |
 | `repayFor(borrower)` | anyone | Pays a borrower's open loan, for example a friend covering it; a late loan stays frozen |
 | `writeOff(borrower)` | anyone, after the due time | Removes the loan from the pool's books and freezes the handle; a later repayment returns the USDT to the pool |
 | `fund(amount)` / `withdraw(shares)` | anyone | Backer deposits and withdrawals at NAV; shares unlock 72 hours after the latest deposit |
-| `statusOf`, `lineOf`, `loanOf`, `poolStats`, `nav`, `valueOf`, `recentEvents` | view | Board, feed and eligibility |
+| `statusOf`, `lineOf`, `loanOf`, `poolStats`, `nav`, `valueOf`, `recentEvents`, `distinctHandles`, `joinedOf` | view | Board, feed and eligibility |
 
 `statusOf` returns `CanBorrow`, `HasLoan`, `Overdue`, `Frozen`, `NoAgentId` or `PoolEmpty`.
 
@@ -75,17 +84,17 @@ Backers receive shares at the pool's current value (first deposit 1:1). `withdra
 
 | Check | Command | Result |
 |---|---|---|
-| Fork tests against the live Agent ID contract and real BSC USDT | `cd contracts && forge test` | 20/20 pass ([evidence/01-fork-tests.md](evidence/01-fork-tests.md)) |
-| Tests that can fail | Agent ID gate, frozen check, on-time check, line cap, write-off timing and the share-price guard each removed | each mutant turns a test red, restored source is green ([evidence/01-fork-tests.md](evidence/01-fork-tests.md), `node scripts/mutation-proof.mjs`) |
-| Full flow on a BSC mainnet fork | `./scripts/e2e-fork.sh` | deploy, 300 USDT pool, real holders borrow and repay with the CLI's calldata, line 1 to 2, an unpaid loan is written off and its holder frozen, an address without Agent ID is refused ([evidence/02-e2e-fork.md](evidence/02-e2e-fork.md)) |
+| Fork tests against the live Agent ID contract and real BSC USDT | `cd contracts && forge test` | 43/43 pass ([evidence/01-fork-tests.md](evidence/01-fork-tests.md)) |
+| Tests that can fail | 20 guards removed one at a time: Agent ID gate, frozen check, on-time check, line cap, write-off timing, share-price guard, the join gates and the once-per-handle count among them | each mutant turns a test red, restored source is green ([evidence/01-fork-tests.md](evidence/01-fork-tests.md), `node scripts/mutation-proof.mjs`) |
+| Full flow on a BSC mainnet fork | `./scripts/e2e-fork.sh` | 115 checks: deploy, real holders join for gas only, 300 USDT pool, borrow and repay with the CLI's calldata, line 1 to 2, an unpaid loan is written off and its holder frozen, an address without Agent ID is refused ([evidence/02-e2e-fork.md](evidence/02-e2e-fork.md)) |
 
 ## Repo
 
 ```
 contracts/       Foundry project: Rung.sol, fork tests, Deploy.s.sol
 skill/rung/      Agentic Wallet skill + zero-dependency CLI (Node 18+)
-web/             live pool panel, line check, feed, backer console
-scripts/         e2e-fork.sh, mutation-proof.mjs
+web/             join meter, live pool panel, line check, feed, backer console
+scripts/         e2e-fork.sh, e2e-web.sh, mutation-proof.mjs, pilot-preflight.sh
 evidence/        saved outputs of the runs above
 archive/handout/ the earlier Handout drops contract, kept for history
 ```

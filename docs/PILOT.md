@@ -33,7 +33,7 @@ EXPECT_OWNER=$(cast call $REGISTRY 'owner()(address)' --rpc-url $BSC_RPC_URL) \
 RUNG_RPC=$BSC_RPC_URL ./scripts/pilot-preflight.sh deployments/bsc.json
 ```
 
-It must end with `PREFLIGHT PASS`. It asserts that MAX_LINE is 4 USDT, the first line 1 USDT, the minimum loan 0.1 USDT, the lock and term 72 h and MIN_HOLD 24 h, that the registry and USDT in the file are the ones Rung points at, that the registry has code, and that the signer and owner equal what you passed. It also prints the registry's pending owner and the pool size that 4 USDT of exposure per Agent ID needs. Any `FAIL` line stops the launch.
+It must end with `PREFLIGHT PASS`. It asserts that `distinctHandles()` reads and `join()` refuses a wallet without an Agent ID, that MAX_LINE is 4 USDT, the first line 1 USDT, the minimum loan 0.1 USDT, the lock and term 72 h and MIN_HOLD 24 h, that the registry and USDT in the file are the ones Rung points at, that the registry has code, and that the signer and owner equal what you passed. It also prints the registry's pending owner and the pool size that 4 USDT of exposure per Agent ID needs. Any `FAIL` line stops the launch.
 
 ## 3. Fund 20 USDT
 
@@ -49,7 +49,20 @@ The approval is exactly 20 USDT, and each `cast send` prints `status 1 (success)
 
 ## 4. Run the pilot loans
 
-Each pilot holder works through their Agentic Wallet agent with the `rung` skill. The commands the skill runs are these, with the holder's wallet address:
+Build the site against the deployment, which also writes `web/dist/agent-brief.txt` with the exact wallet commands:
+
+```bash
+(cd web && npm ci && npm run build) && cat web/dist/agent-brief.txt
+```
+
+Each pilot holder works through their Agentic Wallet agent with the `rung` skill. The first step is the free join, gas only; confirm the preview, execute, and the count goes up by one:
+
+```bash
+RUNG_RPC=$BSC_RPC_URL node skill/rung/scripts/rung.mjs join --from <wallet>
+cast call $RUNG 'distinctHandles()(uint256)' --rpc-url $BSC_RPC_URL
+```
+
+The commands the skill runs for a loan are these, with the holder's wallet address:
 
 ```bash
 export RUNG_RPC=$BSC_RPC_URL
