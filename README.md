@@ -35,7 +35,7 @@ Tell your agent **"Join Tab"**: it runs `node scripts/tab.mjs join --from <your 
 
 ```bash
 npx skills add binance/binance-skills-hub/skills/binance-web3/binance-agentic-wallet   # baw wallet skill
-npx skills add https://github.com/oldcodeeeee/agent-id-hackathon-28ac57/skill/tab                                                  # Tab skill
+npx skills add https://github.com/tab-credit/agent-id/skill/tab                                                  # Tab skill
 ```
 
 Then tell your agent: **"Open my tab."** (or "Borrow my first dollar.") It runs this flow from [`skill/tab/SKILL.md`](skill/tab/SKILL.md):

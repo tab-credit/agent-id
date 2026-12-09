@@ -31,7 +31,7 @@ Agent ID is the core of Tab. A holder's first step is `join()`: gas only, once p
 4. Tell the agent "settle my tab". Confirm the exact-amount approval, then the repayment. Held a day and repaid on time, the line doubles.
 
 ## Open source repository
-https://github.com/oldcodeeeee/agent-id-hackathon-28ac57 (MIT). Contract source, fork tests, mutation proof, e2e script and saved evidence included.
+https://github.com/tab-credit/agent-id (MIT). Contract source, fork tests, mutation proof, e2e script and saved evidence included.
 
 ## Owner permissions disclosure
 None. Tab has no owner, admin, pause, mint, fee or upgrade path. Nobody can freeze or unfreeze an Agent ID except through the repayment rules in the contract, and nobody can withdraw pool funds except backers redeeming their own shares.
