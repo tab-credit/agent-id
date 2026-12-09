@@ -5,3 +5,4 @@ contracts/cache/
 .env
 deployments/31337.json
 contracts/broadcast/
+.taste-skill/
