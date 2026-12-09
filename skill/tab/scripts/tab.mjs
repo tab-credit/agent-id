@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Rung CLI: check an Agent ID's credit line, build the exact Binance Agentic Wallet commands to borrow
+// Tab CLI: check an Agent ID's credit line, build the exact Binance Agentic Wallet commands to borrow
 // and repay, read the pool and the feed. Zero dependencies; Node 18+ (the runtime the baw skills need).
 // It reads the chain and prints commands. It never signs or sends anything.
 import { readFileSync, existsSync } from "node:fs";
@@ -45,14 +45,14 @@ const KIND = ["borrowed", "repaid on time", "repaid late", "written off", "joine
 
 function config() {
   const here = dirname(fileURLToPath(import.meta.url));
-  // rung.json ships next to this script once deployed; the repo copy lives in deployments/.
-  const file = [join(here, "rung.json"), join(here, "..", "..", "..", "deployments", "bsc.json")].find(existsSync);
+  // tab.json ships next to this script once deployed; the repo copy lives in deployments/.
+  const file = [join(here, "tab.json"), join(here, "..", "..", "..", "deployments", "bsc.json")].find(existsSync);
   const dep = file ? JSON.parse(readFileSync(file, "utf8")) : {};
-  const rung = process.env.RUNG_ADDRESS || dep.rung;
-  const rpc = process.env.RUNG_RPC || dep.rpc || "https://bsc-dataseed.bnbchain.org";
-  const deployBlock = Number(process.env.RUNG_DEPLOY_BLOCK || dep.deployBlock || 0) || null;
-  if (!rung) fail("No Rung address: set RUNG_ADDRESS, or deploy (writes scripts/rung.json and deployments/bsc.json).");
-  return { rung: rung.toLowerCase(), usdt: (process.env.RUNG_USDT || dep.usdt || BSC_USDT).toLowerCase(), rpc, chainId: dep.chainId || 56, deployBlock };
+  const tab = process.env.TAB_ADDRESS || dep.rung; // the JSON key keeps the contract source name
+  const rpc = process.env.TAB_RPC || dep.rpc || "https://bsc-dataseed.bnbchain.org";
+  const deployBlock = Number(process.env.TAB_DEPLOY_BLOCK || dep.deployBlock || 0) || null;
+  if (!tab) fail("No Tab address: set TAB_ADDRESS, or deploy (writes scripts/tab.json and deployments/bsc.json).");
+  return { tab: tab.toLowerCase(), usdt: (process.env.TAB_USDT || dep.usdt || BSC_USDT).toLowerCase(), rpc, chainId: dep.chainId || 56, deployBlock };
 }
 
 function fail(msg, code = 1) {
@@ -113,11 +113,11 @@ function left(sec, now) {
 }
 
 async function statusOf(cfg, who) {
-  return STATUS[Number(u(word(await call(cfg.rpc, cfg.rung, SEL.statusOf + padAddr(who)), 0)))];
+  return STATUS[Number(u(word(await call(cfg.rpc, cfg.tab, SEL.statusOf + padAddr(who)), 0)))];
 }
 
 async function loanOf(cfg, who) {
-  const hex = await call(cfg.rpc, cfg.rung, SEL.loanOf + padAddr(who));
+  const hex = await call(cfg.rpc, cfg.tab, SEL.loanOf + padAddr(who));
   return {
     line: u(word(hex, 0)),
     principal: u(word(hex, 1)),
@@ -129,10 +129,10 @@ async function loanOf(cfg, who) {
 }
 
 async function stats(cfg) {
-  const hex = await call(cfg.rpc, cfg.rung, SEL.poolStats);
+  const hex = await call(cfg.rpc, cfg.tab, SEL.poolStats);
   const k = ["cash", "outstanding", "totalBorrowed", "totalRepaidOnTime", "totalWrittenOff", "loans", "repaidOnTime", "borrowers", "frozenCount", "totalShares"];
   const raw = Object.fromEntries(k.map((name, i) => [name, u(word(hex, i))]));
-  const nav = u(word(await call(cfg.rpc, cfg.rung, SEL.nav), 0));
+  const nav = u(word(await call(cfg.rpc, cfg.tab, SEL.nav), 0));
   return { raw, nav };
 }
 
@@ -141,7 +141,7 @@ async function handleOf(cfg, who) {
   return decodeString(hex, Number(u(word(hex, 0))));
 }
 
-const one = async (cfg, data) => u(word(await call(cfg.rpc, cfg.rung, data), 0));
+const one = async (cfg, data) => u(word(await call(cfg.rpc, cfg.tab, data), 0));
 
 const cmdFor = (cfg, from, to, inputData) =>
   `baw contract-call preview --binanceChainId ${cfg.chainId} --from ${from} --to ${to} --value 0 --inputData ${inputData} --json`;
@@ -159,18 +159,18 @@ function args(argv) {
   return out;
 }
 
-const USAGE = `rung <command>
+const USAGE = `tab <command>
 
   status --for <address>             your status, line and open loan
-  join --from <address>              free first step (gas only): print the baw contract-call that joins Rung
+  join --from <address>              free first step (gas only): print the baw contract-call that joins Tab
   borrow <usdt> --from <address>     check you can borrow and print the baw contract-call to do it
   repay --from <address>             print the two baw contract-calls: exact USDT approve, then repay
   pool                               pool cash, loans out, borrowers, repaid on time
   feed [--limit N]                   latest activity by Agent ID handle
-  pilot-report [--from-block N] [--log-rpc URL]  loans, on-time rate vs the 30% bar, write-offs, NAV, and handles the Agent ID owner key minted (AdminRegistered) or signer rotations since the Rung deploy block
+  pilot-report [--from-block N] [--log-rpc URL]  loans, on-time rate vs the 30% bar, write-offs, NAV, and handles the Agent ID owner key minted (AdminRegistered) or signer rotations since the Tab deploy block
 
   add --json to any command for machine-readable output
-  env: RUNG_ADDRESS, RUNG_RPC override deployments/bsc.json`;
+  env: TAB_ADDRESS, TAB_RPC override deployments/bsc.json`;
 
 async function main() {
   const a = args(process.argv.slice(2));
@@ -187,7 +187,7 @@ async function main() {
     const status = await statusOf(cfg, a.for);
     const loan = await loanOf(cfg, a.for);
     const out = {
-      rung: cfg.rung,
+      tab: cfg.tab,
       address: a.for,
       status,
       reason: STATUS_TEXT[status],
@@ -210,13 +210,13 @@ async function main() {
       process.exit(2);
     };
     if (status === "NoAgentId" || status === "Frozen") refuse(`${status} (${STATUS_TEXT[status]})`);
-    if ((await one(cfg, SEL.joinedOf + padAddr(a.from))) === 1n) refuse("this Agent ID has already joined Rung");
+    if ((await one(cfg, SEL.joinedOf + padAddr(a.from))) === 1n) refuse("this Agent ID has already joined Tab");
     const handle = await handleOf(cfg, a.from);
     const distinctHandles = Number(await one(cfg, SEL.distinctHandles));
-    const preview = cmdFor(cfg, a.from, cfg.rung, SEL.join);
+    const preview = cmdFor(cfg, a.from, cfg.tab, SEL.join);
     return print(
-      { address: a.from, agentId: `${handle}.ai`, cost: "gas only: no funds move and no debt is created", distinctHandles, to: cfg.rung, value: "0", inputData: SEL.join, preview },
-      `${handle}.ai can join Rung. Gas only: no funds move, no debt, your line stays as it is. ${distinctHandles} Agent IDs on Rung so far.\nPreview it (shows the parsed tx and risks, nothing is sent):\n  ${preview}\nThen, after you confirm, run: baw contract-call execute --requestId <requestId from preview> --json`
+      { address: a.from, agentId: `${handle}.ai`, cost: "gas only: no funds move and no debt is created", distinctHandles, to: cfg.tab, value: "0", inputData: SEL.join, preview },
+      `${handle}.ai can join Tab. Gas only: no funds move, no debt, your line stays as it is. ${distinctHandles} Agent IDs on Tab so far.\nPreview it (shows the parsed tx and risks, nothing is sent):\n  ${preview}\nThen, after you confirm, run: baw contract-call execute --requestId <requestId from preview> --json`
     );
   }
 
@@ -236,7 +236,7 @@ async function main() {
     const handle = await handleOf(cfg, a.from);
     const inputData = SEL.borrow + pad(amount);
     const dueAt = now + TERM_HOURS * 3600;
-    const preview = cmdFor(cfg, a.from, cfg.rung, inputData);
+    const preview = cmdFor(cfg, a.from, cfg.tab, inputData);
     const terms = {
       amount: `${fmt(amount)} USDT`,
       fee: "none",
@@ -248,7 +248,7 @@ async function main() {
       late: "repay after the due time and your Agent ID is frozen for good: no more loans",
     };
     return print(
-      { address: a.from, agentId: `${handle}.ai`, status, line: fmt(loan.line), terms, to: cfg.rung, value: "0", inputData, preview },
+      { address: a.from, agentId: `${handle}.ai`, status, line: fmt(loan.line), terms, to: cfg.tab, value: "0", inputData, preview },
       `${handle}.ai can borrow ${terms.amount} (line ${fmt(loan.line)} USDT). No fee.\nDue in ${TERM_HOURS} hours (about ${when(dueAt)}). ${terms.onTime[0].toUpperCase() + terms.onTime.slice(1)}. Repay late and this Agent ID is frozen for good.\nPreview it (shows the parsed tx and risks, nothing is sent):\n  ${preview}\nThen, after you confirm, run: baw contract-call execute --requestId <requestId from preview> --json`
     );
   }
@@ -263,11 +263,11 @@ async function main() {
     const handle = await handleOf(cfg, a.from);
     const onTime = now <= loan.dueAt;
     const holdUntil = loan.dueAt - (TERM_HOURS - MIN_HOLD_HOURS) * 3600;
-    const approveData = SEL.approve + padAddr(cfg.rung) + pad(loan.principal);
+    const approveData = SEL.approve + padAddr(cfg.tab) + pad(loan.principal);
     const repayData = SEL.repay;
     const steps = [
-      { step: 1, name: "approve", to: cfg.usdt, value: "0", inputData: approveData, note: `approve exactly ${fmt(loan.principal)} USDT to Rung, nothing more`, preview: cmdFor(cfg, a.from, cfg.usdt, approveData) },
-      { step: 2, name: "repay", to: cfg.rung, value: "0", inputData: repayData, note: "pulls exactly the principal", preview: cmdFor(cfg, a.from, cfg.rung, repayData) },
+      { step: 1, name: "approve", to: cfg.usdt, value: "0", inputData: approveData, note: `approve exactly ${fmt(loan.principal)} USDT to Tab, nothing more`, preview: cmdFor(cfg, a.from, cfg.usdt, approveData) },
+      { step: 2, name: "repay", to: cfg.tab, value: "0", inputData: repayData, note: "pulls exactly the principal", preview: cmdFor(cfg, a.from, cfg.tab, repayData) },
     ];
     const effect = loan.writtenOff
       ? "this loan was already written off: repaying returns the USDT to the pool; the Agent ID stays frozen"
@@ -287,7 +287,7 @@ async function main() {
   if (cmd === "pool") {
     const { raw, nav } = await stats(cfg);
     const out = {
-      rung: cfg.rung,
+      tab: cfg.tab,
       cash: fmt(raw.cash),
       outstanding: fmt(raw.outstanding),
       nav: fmt(nav),
@@ -302,13 +302,13 @@ async function main() {
     };
     return print(
       out,
-      `pool ${out.nav} USDT: ${out.cash} on hand, ${out.outstanding} out in loans\n${out.distinctHandles} Agent IDs on Rung, ${out.borrowers} Agent ID borrowers, ${out.loans} loans, ${out.repaidOnTime} repaid on time (${out.totalRepaidOnTime} USDT), ${out.frozenCount} frozen`
+      `pool ${out.nav} USDT: ${out.cash} on hand, ${out.outstanding} out in loans\n${out.distinctHandles} Agent IDs on Tab, ${out.borrowers} Agent ID borrowers, ${out.loans} loans, ${out.repaidOnTime} repaid on time (${out.totalRepaidOnTime} USDT), ${out.frozenCount} frozen`
     );
   }
 
   if (cmd === "feed") {
     const limit = Number(a.limit || 20);
-    const hex = await call(cfg.rpc, cfg.rung, SEL.recentEvents + pad(limit));
+    const hex = await call(cfg.rpc, cfg.tab, SEL.recentEvents + pad(limit));
     const len = Number(u(word(hex, 1)));
     const events = [];
     for (let i = 0; i < len; i++) {
@@ -326,7 +326,7 @@ async function main() {
   if (cmd === "pilot-report") {
     const { raw, nav } = await stats(cfg);
     const fromBlock = Number(a["from-block"]) || (cfg.deployBlock && cfg.deployBlock + 1);
-    if (!fromBlock) fail("pilot-report needs the Rung deploy block: set deployBlock in rung.json or RUNG_DEPLOY_BLOCK (scans from the block after it), or pass --from-block N.");
+    if (!fromBlock) fail("pilot-report needs the Tab deploy block: set deployBlock in tab.json or TAB_DEPLOY_BLOCK (scans from the block after it), or pass --from-block N.");
     const logRpc = typeof a["log-rpc"] === "string" ? a["log-rpc"] : cfg.rpc;
     const head = parseInt(await rpc(cfg.rpc, "eth_blockNumber", []), 16);
     const [owner, pendingOwner, signer] = await Promise.all(
@@ -339,12 +339,12 @@ async function main() {
       for (const log of logs) {
         if (log.topics[0] === SIGNER_CHANGED_TOPIC) { signerChanges++; continue; }
         const m = adminMint(log);
-        adminMinted.push({ block: m.block, address: m.address, agentId: `${m.handle}.ai`, rungStatus: await statusOf(cfg, m.address) });
+        adminMinted.push({ block: m.block, address: m.address, agentId: `${m.handle}.ai`, tabStatus: await statusOf(cfg, m.address) });
       }
     }
     const rate = onTimeRate(raw.repaidOnTime, raw.loans);
     const out = {
-      rung: cfg.rung,
+      tab: cfg.tab,
       head,
       loansIssued: Number(raw.loans),
       totalBorrowed: fmt(raw.totalBorrowed),
@@ -364,13 +364,13 @@ async function main() {
       signerChanges,
     };
     const lines = [
-      `pilot report: Rung ${cfg.rung} at block ${head}`,
+      `pilot report: Tab ${cfg.tab} at block ${head}`,
       `loans issued: ${out.loansIssued} (${out.totalBorrowed} USDT borrowed, ${out.outstanding} USDT still open)`,
       `on-time repay rate: ${rate.percent === null ? "n/a" : rate.percent + "%"} (${out.repaidOnTime} of ${out.loansIssued}) against the ${out.barPercent}% bar: ${verdict(rate)}`,
       `written off: ${out.writtenOffCount} (${out.writtenOffUsdt} USDT)`,
       `NAV: ${out.nav} USDT`,
       `Agent ID owner key ${owner} (signer ${signer}, pending owner ${pendingOwner}); since block ${fromBlock}: ${adminMinted.length} owner-minted handles (adminRegister), ${signerChanges} signer changes`,
-      ...adminMinted.map((m) => `  block ${m.block} ${m.agentId} -> ${m.address} (Rung status ${m.rungStatus})`),
+      ...adminMinted.map((m) => `  block ${m.block} ${m.agentId} -> ${m.address} (Tab status ${m.tabStatus})`),
     ];
     return print(out, lines.join("\n"));
   }

@@ -6,7 +6,7 @@ solc = "0.8.28"
 optimizer = true
 optimizer_runs = 200
 evm_version = "cancun"
-fs_permissions = [{ access = "read-write", path = "../deployments" }, { access = "read-write", path = "../skill/rung/scripts" }]
+fs_permissions = [{ access = "read-write", path = "../deployments" }, { access = "read-write", path = "../skill/tab/scripts" }]
 
 [rpc_endpoints]
 bsc = "${BSC_RPC_URL}"

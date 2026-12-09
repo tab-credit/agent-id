@@ -9,7 +9,7 @@ interface IRegistrySigner {
 }
 
 /// forge script script/Deploy.s.sol --rpc-url bsc --account <keystore> --broadcast --verify
-/// Writes ../deployments/bsc.json and ../skill/rung/scripts/rung.json so the skill and web app pick up the address.
+/// Writes ../deployments/bsc.json and ../skill/tab/scripts/tab.json so the skill and web app pick up the address.
 contract Deploy is Script {
     IAgentID constant AGENT_ID = IAgentID(0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F);
     IERC20 constant USDT = IERC20(0x55d398326f99059fF775485246999027B3197955);
@@ -30,6 +30,6 @@ contract Deploy is Script {
         string memory json = vm.serializeAddress(obj, "rung", address(rung));
         string memory name = block.chainid == 56 ? "bsc" : vm.toString(block.chainid);
         vm.writeJson(json, string.concat(vm.projectRoot(), "/../deployments/", name, ".json"));
-        if (block.chainid == 56) vm.writeJson(json, string.concat(vm.projectRoot(), "/../skill/rung/scripts/rung.json"));
+        if (block.chainid == 56) vm.writeJson(json, string.concat(vm.projectRoot(), "/../skill/tab/scripts/tab.json"));
     }
 }
