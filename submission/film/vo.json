@@ -1,0 +1,113 @@
+{
+ "voice_profile": "b7af9f2a",
+ "segments": [
+  {
+   "id": "s01",
+   "scene": 1,
+   "text": "A Binance agent wallet holds twenty-three cents or less. No credit history, and it needs one dollar.",
+   "cap": "An Agent ID wallet: 0.23 USD or less. No credit history."
+  },
+  {
+   "id": "s02",
+   "scene": 1,
+   "text": "Aave, Morpho and Venus lend only against collateral, so a one dollar loan is out of reach.",
+   "cap": "Aave, Morpho, Venus: collateral first. A 1 USD loan is out of reach."
+  },
+  {
+   "id": "s03",
+   "scene": 2,
+   "text": "Goldfinch and Maple skip collateral, but want institutions and paperwork.",
+   "cap": "Goldfinch, Maple: institutions and KYC."
+  },
+  {
+   "id": "s04",
+   "scene": 2,
+   "text": "A plain wallet is free to fake. Borrow, vanish, repeat.",
+   "cap": "A plain wallet is free to fake."
+  },
+  {
+   "id": "s05",
+   "scene": 2,
+   "text": "Binance gives each user one Agent ID: a name on the blockchain that cannot be sent to another wallet.",
+   "cap": "Agent ID: a name.ai that cannot move wallets. One per Binance user."
+  },
+  {
+   "id": "s06",
+   "scene": 3,
+   "text": "Tab lends one USDT, a dollar, against that name.",
+   "cap": "Tab lends 1 USDT against your name.ai."
+  },
+  {
+   "id": "s07",
+   "scene": 3,
+   "text": "Pay it back on time and your tab doubles. One dollar, then two, then four.",
+   "cap": "Settle on time: your tab doubles. 1, 2, 4 USDT."
+  },
+  {
+   "id": "s08",
+   "scene": 3,
+   "text": "No fee. No collateral.",
+   "cap": "No fee. No collateral."
+  },
+  {
+   "id": "s09",
+   "scene": 4,
+   "text": "Tab checks you hold an Agent ID. Your record sits under your name, not your address.",
+   "cap": "Tab checks you hold an Agent ID. Your record sits under your name."
+  },
+  {
+   "id": "s10",
+   "scene": 4,
+   "text": "Every loan and repayment lands on that name. The feed shows name dot A I, never a wallet.",
+   "cap": "Joined, Borrowed, Repaid: each event carries the handle."
+  },
+  {
+   "id": "s11",
+   "scene": 4,
+   "text": "Your Binance agent wallet shows each step first. Nothing moves until you say yes.",
+   "cap": "Preview first. Nothing moves until you confirm."
+  },
+  {
+   "id": "s12",
+   "scene": 5,
+   "text": "I tell my agent: join Tab. No money moves.",
+   "cap": "\"join Tab\": no funds move."
+  },
+  {
+   "id": "s13",
+   "scene": 5,
+   "text": "Then: open my tab. It states the due time, and warns that paying late freezes this name for good.",
+   "cap": "\"open my tab\": 1 USDT, no fee, due in 72 hours."
+  },
+  {
+   "id": "s14",
+   "scene": 5,
+   "text": "The preview shows one USDT coming in. I say yes, and the dollar lands.",
+   "cap": "Preview: +1 USDT. Confirm."
+  },
+  {
+   "id": "s15",
+   "scene": 5,
+   "text": "A day later: settle my tab. Approve exactly one dollar, then repay.",
+   "cap": "\"settle my tab\": approve exactly 1 USDT, then repay."
+  },
+  {
+   "id": "s16",
+   "scene": 5,
+   "text": "On time. My line is now two dollars.",
+   "cap": "On time. Line: 2 USDT."
+  },
+  {
+   "id": "s17",
+   "scene": 6,
+   "text": "Tab. One dollar on your name dot A I, live on BNB Chain. Open source, no admin, nobody can change it.",
+   "cap": "Tab. Live on BNB Chain. Open source. No admin."
+  },
+  {
+   "id": "s18",
+   "scene": 6,
+   "text": "Settle it on time, and your tab doubles.",
+   "cap": "Settle it on time and your tab doubles."
+  }
+ ]
+}
