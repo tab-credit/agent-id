@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { encodeFunctionData, type Address } from 'viem';
+import { encodeFunctionData, formatUnits, type Address } from 'viem';
 import { RUNG } from '../config.ts';
 import { client, type Hex } from '../chain.ts';
 import { loadBack } from '../data.ts';
@@ -7,7 +7,7 @@ import { connect, disconnect, ensureChain, useWallet, walletClient } from '../wa
 import { fmtDateTime, fmtUsdt, isAddr, lockedMessage, lockedUntilFromError, parseAmount, timeLeft } from '../lib.ts';
 import { erc20Abi, rungAbi } from '../abi.ts';
 import { useLoad } from '../hooks.ts';
-import { CardSkeleton, ErrorBox, ExplorerLink } from '../ui.tsx';
+import { CardSkeleton, ErrorBox, ExplorerLink, StatStrip } from '../ui.tsx';
 
 export function Back() {
   const wallet = useWallet();
@@ -29,7 +29,7 @@ export function Back() {
       setNotice({ tone: 'ok', text: 'Sent. Waiting for confirmation.', hash });
       const r = await client.waitForTransactionReceipt({ hash });
       if (r.status === 'success') {
-        setNotice({ tone: 'ok', text: kind === 'approve' ? 'Approved exactly that amount.' : kind === 'fund' ? 'Backed the pool.' : 'Withdrew from the pool.', hash });
+        setNotice({ tone: 'ok', text: kind === 'approve' ? 'Approved exactly that amount.' : kind === 'fund' ? 'Supplied to the pool.' : 'Withdrew from the pool.', hash });
         setAmount('');
         setReloadKey((k) => k + 1);
       } else {
@@ -53,34 +53,30 @@ export function Back() {
   };
 
   const parsed = pool ? parseAmount(amount, pool.decimals) : undefined;
+  const needsApproval = Boolean(pool && parsed && pool.allowance < parsed);
 
-  const approveThenFund = async () => {
-    if (!wallet.account || !rung || !parsed) return;
-    await ensureChain();
-    const wc = walletClient();
-    const allowance = pool!.allowance;
-    if (allowance < parsed) {
-      setBusy('approve');
-      setNotice({ tone: 'ok', text: 'Approve sent. Confirm in your wallet.' });
-      const hash = await wc.writeContract({
-        address: pool!.usdt,
-        abi: erc20Abi,
-        functionName: 'approve',
-        args: [rung, parsed],
-      });
+  const approve = async () => {
+    if (!wallet.account || !rung || !parsed || !pool) return;
+    setBusy('approve');
+    setNotice(null);
+    try {
+      await ensureChain();
+      const hash = await walletClient().writeContract({ address: pool.usdt, abi: erc20Abi, functionName: 'approve', args: [rung, parsed] });
       setNotice({ tone: 'ok', text: 'Approve sent. Waiting for confirmation.', hash });
       const r = await client.waitForTransactionReceipt({ hash });
       if (r.status !== 'success') throw new Error('Approve reverted.');
+      setNotice({ tone: 'ok', text: 'Approved exactly that amount.', hash });
       setReloadKey((k) => k + 1);
+    } catch (e) {
+      setNotice({ tone: 'err', text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy('');
     }
-    await run('fund', () =>
-      walletClient().writeContract({
-        address: rung,
-        abi: rungAbi,
-        functionName: 'fund',
-        args: [parsed],
-      }),
-    );
+  };
+
+  const supply = async () => {
+    if (!wallet.account || !rung || !parsed) return;
+    await run('fund', () => walletClient().writeContract({ address: rung, abi: rungAbi, functionName: 'fund', args: [parsed] }));
   };
 
   const withdraw = async (burn: bigint) => {
@@ -100,12 +96,10 @@ export function Back() {
   };
 
   return (
-    <div className="space-y-16 py-16 md:py-24">
-      <header className="grid gap-x-8 gap-y-8 md:grid-cols-12">
-        <h1 className="text-[length:var(--text-head)] md:col-span-7">Back the pool</h1>
-        <p className="max-w-[40ch] md:col-span-5">
-          Backers deposit USDT and receive shares priced on the pool's NAV. The pool funds tabs for Agent IDs; a full line held at least a day and settled on time doubles the next line. Defaults come out of NAV, so this is real exposure, not a donation.
-        </p>
+    <div className="space-y-6 py-6 md:py-8">
+      <header>
+        <h1 className="text-xl">Supply USDT</h1>
+        <p className="mt-1 text-sm text-mute">Supplied USDT funds Agent ID tabs. Shares are priced on the pool's net asset value.</p>
       </header>
 
       {!rung ? (
@@ -113,62 +107,78 @@ export function Back() {
       ) : (
         <>
           <PoolStats reloadKey={reloadKey} />
-          <section className="grid gap-x-8 gap-y-12 lg:grid-cols-12">
-            <div className="surface p-6 md:p-8 lg:col-span-6">
-              <h2 className="text-[length:var(--text-lead)] leading-none">Fund the pool</h2>
+          <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+            <section className="panel p-5 md:p-6 lg:col-span-7" aria-labelledby="supply-h">
+              <h2 id="supply-h" className="text-lg">Supply</h2>
               {!wallet.account ? (
                 <div className="mt-4 space-y-4">
-                  <p >Connect a wallet on BNB Chain to deposit USDT.</p>
+                  <p className="text-sm text-mute">Connect a wallet on BNB Chain to supply USDT.</p>
                   <button className="btn" onClick={() => void connect()}>Connect wallet on BNB Chain</button>
                 </div>
               ) : (
                 <div className="mt-4 space-y-4">
-                  <p className="text-[length:var(--text-small)]">
-                    Connected: <span className="num [overflow-wrap:anywhere]">{wallet.account}</span>
+                  <p className="label">
+                    Connected <span className="[overflow-wrap:anywhere]">{wallet.account}</span>
                   </p>
-                  <label className="block">
-                    <span className="label">Amount (USDT)</span>
-                    <input
-                      className="field num"
-                      inputMode="decimal"
-                      placeholder="10"
-                      value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
-                    />
-                  </label>
-                  {pool && (
-                    <p className="text-[length:var(--text-small)]">
-                      Balance {fmtUsdt(pool.balance)} {pool.symbol}. Approve is exact, never unlimited.
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <label htmlFor="amt" className="label">Amount (USDT)</label>
+                      {pool && <span className="label">Balance {fmtUsdt(pool.balance)} {pool.symbol}</span>}
+                    </div>
+                    <div className="relative mt-1">
+                      <input
+                        id="amt"
+                        className="field !pr-16"
+                        inputMode="decimal"
+                        placeholder="0.00"
+                        value={amount}
+                        onChange={(e) => setAmount(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-[6px] bg-raised px-2 py-1 text-xs font-semibold text-accent disabled:opacity-40"
+                        disabled={!pool || pool.balance === 0n}
+                        onClick={() => pool && setAmount(formatUnits(pool.balance, pool.decimals))}
+                      >
+                        MAX
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <button className="btn btn-ghost" disabled={Boolean(busy) || !parsed || !needsApproval} onClick={() => void approve()}>
+                      {busy === 'approve' ? 'Approving...' : '1. Approve exact amount'}
+                    </button>
+                    <button className="btn" disabled={Boolean(busy) || !parsed || needsApproval} onClick={() => void supply()}>
+                      {busy === 'fund' ? 'Supplying...' : `2. Supply ${amount || '0'} USDT`}
+                    </button>
+                  </div>
+                  {notice && (
+                    <p className={`text-sm font-medium [overflow-wrap:anywhere] ${notice.tone === 'ok' ? 'text-good' : 'text-bad'}`} role="status">
+                      {notice.text}
+                      {notice.hash && <> <ExplorerLink kind="tx" value={notice.hash} /></>}
                     </p>
                   )}
-                  <div className="flex flex-wrap items-center gap-3">
-                    <button className="btn" disabled={Boolean(busy) || !parsed} onClick={() => void approveThenFund()}>
-                      {busy ? (busy === 'approve' ? 'Approving...' : 'Funding...') : `Fund ${amount || '0'} USDT`}
-                    </button>
-                    <button className="btn-ghost" onClick={() => void disconnect()}>Disconnect</button>
-                  </div>
-              {notice && (
-                <p className={notice.tone === 'ok' ? 'text-[length:var(--text-small)] font-bold' : 'text-[length:var(--text-small)] font-bold text-alert'} role="status">
-                  {notice.text}
-                  {notice.hash && <> <ExplorerLink kind="tx" value={notice.hash} /></>}
-                </p>
-              )}
-                  <p className="text-[length:var(--text-small)]">Funding sends USDT to the Tab contract and mints shares at the current NAV price.</p>
+                  <button className="link text-xs" onClick={() => void disconnect()}>Disconnect</button>
                 </div>
               )}
-            </div>
+              <ul className="mt-6 space-y-2 border-t border-line pt-4 text-sm text-mute">
+                <li>Approve is exact, never unlimited. Supplying sends USDT to the Tab contract and mints shares at the current NAV price.</li>
+                <li>Every supply locks your withdrawals for 72 hours.</li>
+                <li className="text-warn">Supplied USDT funds loans; defaults reduce the pool. No yield.</li>
+              </ul>
+            </section>
 
-            <div className="space-y-12 lg:col-span-5 lg:col-start-8">
+            <div className="space-y-6 lg:col-span-5">
               <Position account={wallet.account} busy={busy} onWithdraw={withdraw} reloadKey={reloadKey} />
-              <div>
-                <h3 className="font-extrabold">Borrowing lives in the agent</h3>
-                <p className="mt-2">
+              <section className="panel p-5">
+                <h3 className="text-base">Borrowing lives in the agent</h3>
+                <p className="mt-2 text-sm text-mute">
                   Agents open and settle tabs through the tab skill and the Binance Agentic Wallet, with a preview and an
                   explicit confirmation each time. This page never sends a borrow or repay transaction.
                 </p>
-              </div>
+              </section>
             </div>
-          </section>
+          </div>
         </>
       )}
     </div>
@@ -188,11 +198,14 @@ function PoolStats({ reloadKey }: { reloadKey: number }) {
   if (!data) return <CardSkeleton rows={2} />;
   const d = data as unknown as { cash: bigint; outstanding: bigint; totalShares: bigint; nav: bigint };
   return (
-    <p className="lead max-w-[30em] !text-[24px] md:!text-[32px] [&_b]:font-extrabold">
-      The pool is worth <b className="num">{fmtUsdt(d.nav)}&nbsp;USDT</b>: <b className="num">{fmtUsdt(d.cash)}&nbsp;USDT</b> on hand and <b className="num">{fmtUsdt(d.outstanding)}&nbsp;USDT</b> out in tabs, across{' '}
-      <b className="num">{fmtUsdt(d.totalShares)}&nbsp;shares</b>
-      {d.totalShares > 0n ? <>, one share worth about <b className="num">{fmtUsdt((d.nav * 10n ** 18n) / d.totalShares)}&nbsp;USDT</b></> : ', no shares yet'}.
-    </p>
+    <StatStrip
+      items={[
+        { label: 'Pool liquidity (USDT)', value: fmtUsdt(d.cash) },
+        { label: 'Out in loans (USDT)', value: fmtUsdt(d.outstanding) },
+        { label: 'Pool value (USDT)', value: fmtUsdt(d.nav) },
+        { label: 'Share price (USDT)', value: d.totalShares > 0n ? fmtUsdt((d.nav * 10n ** 18n) / d.totalShares) : '1', sub: <span className="label">{fmtUsdt(d.totalShares)} shares</span> },
+      ]}
+    />
   );
 }
 
@@ -224,34 +237,32 @@ function Position({
   );
 
   return (
-    <div>
-      <h3 className="font-extrabold">Your position</h3>
+    <section className="panel p-5">
+      <h3 className="text-base">Your position</h3>
       {!account ? (
-        <p className="mt-2 text-[length:var(--text-small)]">Connect to see your shares and their NAV value.</p>
+        <p className="mt-2 text-sm text-mute">Connect to see your shares and their NAV value.</p>
       ) : error ? (
         <div className="mt-2"><ErrorBox message={error} onRetry={reload} /></div>
       ) : !data ? (
         <div className="mt-2"><CardSkeleton rows={2} /></div>
       ) : data.shares === 0n ? (
-        <p className="mt-2 text-[length:var(--text-small)]">No shares yet. The first fund mints at 1:1.</p>
+        <p className="mt-2 text-sm text-mute">No shares yet. The first supply mints at 1:1.</p>
       ) : (
-        <div className="mt-3 space-y-2 text-[length:var(--text-small)]">
-          <div className="flex justify-between"><dt>Shares</dt><dd className="num font-bold">{fmtUsdt(data.shares)} shares</dd></div>
-          <div className="flex justify-between"><dt className="">Value</dt><dd className="num font-bold">{fmtUsdt(data.value)} USDT</dd></div>
-          <div className="flex justify-between">
-            <dt className="">Withdraw unlocks</dt>
-            <dd className="num font-bold">
-              {data.now < data.locked ? `${timeLeft(data.locked, data.now)} · ${fmtDateTime(data.locked)}` : 'now'}
-            </dd>
+        <dl className="mt-3 space-y-2 text-sm">
+          <div className="flex justify-between"><dt className="text-mute">Shares</dt><dd className="font-medium">{fmtUsdt(data.shares)} shares</dd></div>
+          <div className="flex justify-between"><dt className="text-mute">Value</dt><dd className="font-medium">{fmtUsdt(data.value)} USDT</dd></div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-mute">Withdraw unlocks</dt>
+            <dd className="text-right font-medium">{data.now < data.locked ? `${timeLeft(data.locked, data.now)} · ${fmtDateTime(data.locked)}` : 'now'}</dd>
           </div>
           {data.now >= data.locked && data.shares > 0n && (
             <button className="btn btn-ghost mt-2 w-full" disabled={Boolean(busy)} onClick={() => void onWithdraw(data.shares)}>
               {busy === 'withdraw' ? 'Withdrawing...' : 'Withdraw all shares'}
             </button>
           )}
-          <p className="text-[length:var(--text-small)]">Withdraw burns shares for their NAV value in USDT, paid from pool cash. Every fund re-locks withdrawals for 72 hours.</p>
-        </div>
+          <p className="label pt-2">Withdraw burns shares for their NAV value in USDT, paid from pool cash. Every supply re-locks withdrawals for 72 hours.</p>
+        </dl>
       )}
-    </div>
+    </section>
   );
 }

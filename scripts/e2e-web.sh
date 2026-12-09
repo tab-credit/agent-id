@@ -60,11 +60,11 @@ check() {
   if echo "$text" | grep -qE '[0-9]\.[0-9]{5,}'; then bad "$name shows dust decimals"; else ok "$name shows no dust decimals"; fi
 }
 
-check "check?a=$HOLDER_A" "/check borrower A" "$HANDLE_A.ai" "Overdue" "Credit line | 2 USDT" "Settled on time | 1x" "Open tab | Principal | 2 USDT" "past due" "!left"
+check "check?a=$HOLDER_A" "/check borrower A" "$HANDLE_A.ai" "Overdue" "Credit line | 2 USDT" "Settled on time | 1x" "Due | past due | Open: 2 USDT" "!left"
 check "check?a=$HOLDER_B" "/check defaulter B" "$HANDLE_B.ai" "Frozen" "Credit line | 1 USDT" "Settled on time | 0x" "the handle cannot move to another wallet"
-check "feed" "/feed" "$HANDLE_B.ai written off" "$HANDLE_A.ai repaid on time" "$HANDLE_A.ai borrowed | 2 USDT" "8 events on chain" "$HANDLE_A.ai joined" "wallet addresses are never shown"
-check "" "/" "3 / 30" "Join Tab" "3 names are on the board" "3 tabs, 1 settled on time" "USDT written off" "It holds 297 USDT" "block "
-check "back" "/back" "The pool is worth 297 USDT"
+check "feed" "/feed" "$HANDLE_B.ai | Written off" "$HANDLE_A.ai | Settled" "$HANDLE_A.ai | Opened | 2 USDT" "8 events on chain" "$HANDLE_A.ai | Joined" "wallet addresses are never shown"
+check "" "/" "Agent IDs on Tab | 3 / 30" "Join Tab" "Live activity" "$HANDLE_A.ai | Opened" "1 of 3 tabs" "Block "
+check "back" "/back" "Pool value (USDT) | 297" "Supplied USDT funds loans; defaults reduce the pool. No yield."
 
 # The Join button, pressed for real: a browser wallet stub that forwards to the fork, where the account is impersonated.
 # join_as <address>: loads the home page with that wallet, presses Join Tab, prints the page text
@@ -82,7 +82,7 @@ rung_call() { cast call --rpc-url $RPC $RUNG "$@" | awk '{print $1}'; }
 FRESH=0x000000000000000000000000000000000000f2e5 # holds the handle the e2e had the registry owner mint; never joined
 [ "$(rung_call 'joinedOf(address)(bool)' $FRESH)" = false ] && ok "fresh Agent ID has not joined before the click" || bad "fresh wallet already joined"
 text=$(join_as $FRESH) || bad "browser join run failed"
-for n in "Joined. Your Agent ID is on Tab." "4 / 30" "pilotfresh1.ai joined"; do
+for n in "Joined. Your Agent ID is on Tab." "4 / 30" "pilotfresh1.ai | Joined"; do
   if echo "$text" | grep -qF -- "$n"; then ok "after pressing Join the page shows '$n'"; else bad "after pressing Join the page is missing '$n'"; fi
 done
 [ "$(rung_call 'joinedOf(address)(bool)' $FRESH)" = true ] && ok "chain: the click joined that Agent ID" || bad "chain: the Agent ID is not joined after the click"

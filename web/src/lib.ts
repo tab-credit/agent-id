@@ -35,6 +35,14 @@ export const KIND_LABEL: Record<KindName, string> = {
   Joined: 'joined',
 };
 
+export const ACTION: Record<KindName, { label: string; tone: 'good' | 'accent' | 'bad' | 'warn' | 'mute' }> = {
+  Borrowed: { label: 'Opened', tone: 'accent' },
+  RepaidOnTime: { label: 'Settled', tone: 'good' },
+  RepaidLate: { label: 'Settled late', tone: 'warn' },
+  WrittenOff: { label: 'Written off', tone: 'bad' },
+  Joined: { label: 'Joined', tone: 'mute' },
+};
+
 /** Joins and write-offs read without an amount. */
 export const hasAmount = (kind: KindName) => kind !== 'WrittenOff' && kind !== 'Joined';
 
@@ -55,9 +63,9 @@ export const LINE_CAP = 4n * 10n ** 18n;
 export const nextLine = (line: bigint) => (line * 2n > LINE_CAP ? LINE_CAP : line * 2n);
 
 export const RUNGS = [
-  { units: 1n * 10n ** 18n, label: '1 USDT', note: 'first line, every Agent ID starts here', height: 25 },
-  { units: 2n * 10n ** 18n, label: '2 USDT', note: 'one full line held a day, repaid on time', height: 50 },
-  { units: 4n * 10n ** 18n, label: '4 USDT', note: 'two on-time climbs', height: 100 },
+  { units: 1n * 10n ** 18n, label: '1 USDT', note: 'first line, every Agent ID starts here', step: 'First line' },
+  { units: 2n * 10n ** 18n, label: '2 USDT', note: 'one full line held a day, repaid on time', step: 'One on-time settle' },
+  { units: 4n * 10n ** 18n, label: '4 USDT', note: 'two on-time climbs', step: 'Two on-time settles' },
 ] as const;
 
 export const CLIMB_RULE = 'Hold a day, settle the full line on time, and your tab doubles';
