@@ -11,6 +11,12 @@ Open a tab on your name.ai. Settle it on time and your tab doubles.
 ## Website
 https://tab-credit.vercel.app (agent commands at https://tab-credit.vercel.app/agent-brief.txt)
 
+## Demo video
+https://youtu.be/10ho4aaaCQk
+
+## X
+https://x.com/tabforai
+
 ## Contract address(es)
 Tab on BNB Chain mainnet: `0xa5A063e684D36f9CdE0f5122693085609a68Af4f` (https://bscscan.com/address/0xa5A063e684D36f9CdE0f5122693085609a68Af4f#code), source verified on BscScan (exact match; the verified contract source is named Rung), deployed at block 138220507.
 The lent asset is BSC USDT (0x55d398326f99059fF775485246999027B3197955), listed as well.
