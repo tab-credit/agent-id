@@ -63,7 +63,7 @@ check() {
 check "check?a=$HOLDER_A" "/check borrower A" "$HANDLE_A.ai" "Overdue" "Credit line | 2 USDT" "Settled on time | 1x" "Open tab | Principal | 2 USDT" "past due" "!left"
 check "check?a=$HOLDER_B" "/check defaulter B" "$HANDLE_B.ai" "Frozen" "Credit line | 1 USDT" "Settled on time | 0x" "the handle cannot move to another wallet"
 check "feed" "/feed" "$HANDLE_B.ai written off" "$HANDLE_A.ai repaid on time" "$HANDLE_A.ai borrowed | 2 USDT" "8 events on chain" "$HANDLE_A.ai joined" "wallet addresses are never shown"
-check "" "/" "3 / 30" "Join Tab" "3 names are on the board" "3 tabs, 1 settled on time" "USDT written off" "297 USDT in the pool" "block "
+check "" "/" "3 / 30" "Join Tab" "3 names are on the board" "3 tabs, 1 settled on time" "USDT written off" "It holds 297 USDT" "block "
 check "back" "/back" "The pool is worth 297 USDT"
 
 # The Join button, pressed for real: a browser wallet stub that forwards to the fork, where the account is impersonated.

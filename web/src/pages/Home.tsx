@@ -43,7 +43,7 @@ const FAQ = [
   ['Where does the money come from?', 'Backers fund the pool with USDT and receive shares priced on its net asset value. Defaults come out of that value, so backing the pool is real exposure.'],
 ] as const;
 
-function Hero({ count }: { count: number | undefined }) {
+function Hero({ count, onJoined }: { count: number | undefined; onJoined: () => void }) {
   return (
     <section aria-labelledby="hero-h" className="pt-10 md:pt-14">
       <h1
@@ -91,7 +91,7 @@ function Hero({ count }: { count: number | undefined }) {
           </Rise>
         </div>
         <Rise delay={1} className="md:col-span-7">
-          <Join count={count} onJoined={() => undefined} />
+          <Join count={count} onJoined={onJoined} />
         </Rise>
       </div>
     </section>
@@ -109,9 +109,7 @@ function Numbers({ pool, error, reload }: { pool: ReturnType<typeof usePool>['da
       ) : pool ? (
         <Rise>
           <p className="lead max-w-[28em] !text-[24px] md:!text-[32px] [&_b]:font-extrabold">
-            <b className="num">{fmtNum(pool.distinctHandles)}&nbsp;names</b> are on the board. The pool has opened <b className="num">{fmtNum(pool.loans)}&nbsp;tabs</b>,{' '}
-            <b className="num">{fmtNum(pool.repaidOnTime)}</b> settled on time and <b className="num">{fmtUsdt(pool.totalWrittenOff)}&nbsp;USDT</b> written off, with{' '}
-            <b className="num">{fmtUsdt(pool.outstanding)}&nbsp;USDT</b> out and <b className="num">{fmtUsdt(pool.nav)}&nbsp;USDT</b> in the pool.
+            <b className="num">{fmtNum(pool.distinctHandles)}&nbsp;names</b> are on the board. The pool has opened <b className="num">{fmtNum(pool.loans)}&nbsp;tabs</b>, <b className="num">{fmtNum(pool.repaidOnTime)}</b> settled on time and <b className="num">{fmtUsdt(pool.totalWrittenOff)}&nbsp;USDT</b> written off. It holds <b className="num">{fmtUsdt(pool.nav)}&nbsp;USDT</b>.
           </p>
         </Rise>
       ) : (
@@ -266,12 +264,14 @@ function Recent({ pool }: { pool: NonNullable<ReturnType<typeof usePool>['data']
       {pool && pool.feed.length > 0 ? (
         <ul className="mt-12 space-y-5">
           {pool.feed.map((f, i) => (
-            <Rise as="li" key={i} delay={i % 3} className="grid grid-cols-[1fr_auto] items-baseline gap-x-6 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-              <span className="text-[length:var(--text-lead)] font-extrabold leading-none tracking-[-0.04em] [overflow-wrap:anywhere]">{f.handle ? `${f.handle}.ai` : 'An Agent ID'}</span>
-              <span className={`sm:col-auto ${f.kind === 'RepaidOnTime' ? 'font-bold text-good' : ''}`}>
-                {f.kind === 'WrittenOff' ? 'never settled, stays on the board' : KIND_LABEL[f.kind]}
+            <Rise as="li" key={i} delay={i % 3} className="grid grid-cols-[1fr_auto] items-baseline gap-x-6 gap-y-1">
+              <span className="[overflow-wrap:anywhere]">
+                <span className="text-[length:var(--text-lead)] font-extrabold leading-none tracking-[-0.04em]">{f.handle ? `${f.handle}.ai` : 'An Agent ID'}</span>{' '}
+                <span className={f.kind === 'RepaidOnTime' ? 'font-bold text-good' : ''}>
+                  {f.kind === 'WrittenOff' ? 'written off, stays on the board' : KIND_LABEL[f.kind]}
+                </span>
               </span>
-              <span className="num col-span-2 text-[length:var(--text-small)] sm:col-span-1">
+              <span className="num text-[length:var(--text-small)]">
                 {hasAmount(f.kind) && `${fmtUsdt(f.amount)} USDT, `}
                 {ago(f.time, pool.now)}
               </span>
@@ -314,7 +314,7 @@ export function Home({ addr }: { addr: string }) {
   const { data: pool, error, loading, reload } = usePool();
   return (
     <div>
-      <Hero count={pool?.distinctHandles} />
+      <Hero count={pool?.distinctHandles} onJoined={reload} />
       <Numbers pool={pool} error={error} reload={reload} />
       <Stages />
       <History />

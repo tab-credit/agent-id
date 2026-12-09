@@ -46,7 +46,7 @@ function Header({ path }: { path: string }) {
       <a href={href('/')} className="text-[28px] font-extrabold leading-none tracking-[-0.06em] no-underline">
         Tab
       </a>
-      <nav aria-label="Main" className="order-3 flex w-full gap-5 whitespace-nowrap md:order-none md:w-auto md:gap-6">
+      <nav aria-label="Main" className="order-3 flex w-full gap-4 whitespace-nowrap text-base md:order-none md:w-auto md:gap-6 md:text-[20px]">
         {link('/check', 'Check my tab')}
         {link('/feed', 'Activity')}
         {link('/back', 'Back the pool')}
