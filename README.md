@@ -1,12 +1,12 @@
-# Rung
+# Tab
 
-**Borrow 1 USDT on your name.ai. Repay it, your line doubles.**
+**Open a tab on your name.ai. Settle it on time and your tab doubles.**
 
-Live on BNB Chain: [rung-credit.vercel.app](https://rung-credit.vercel.app) · contract [`0xa5A063e684D36f9CdE0f5122693085609a68Af4f`](https://bscscan.com/address/0xa5A063e684D36f9CdE0f5122693085609a68Af4f#code) (verified on BscScan)
+Live on BNB Chain: [tab-credit.vercel.app](https://tab-credit.vercel.app) · contract [`0xa5A063e684D36f9CdE0f5122693085609a68Af4f`](https://bscscan.com/address/0xa5A063e684D36f9CdE0f5122693085609a68Af4f#code) (verified on BscScan; the verified contract source is named Rung)
 
-Rung is a BNB Chain contract that lends USDT to Agent ID holders. Every holder starts with a 1 USDT line, interest free, due in 72 hours. Hold the loan at least a day, repay the full line on time, and your line doubles: 1, 2, 4 USDT. A smaller loan, or a repayment inside the first day, keeps the line, and the smallest loan is 0.1 USDT, so tiny or same-block loans cannot farm the ladder. A late repayment freezes that Agent ID for good. The record is keyed on the holder's Agent ID handle, which is soulbound: it cannot move to another wallet, and a wallet that holds one cannot take a second. That gives one line per handle, a worst-case exposure of 4 USDT per handle, and a sybil cost of one Binance account per handle. The registry's owner and signer keys decide who receives a handle and Rung trusts them, so a new line needs a new handle on a new wallet.
+Tab is a BNB Chain contract that lends USDT to Agent ID holders. Every holder starts with a 1 USDT line, interest free, due in 72 hours. Hold the loan at least a day, repay the full line on time, and your line doubles: 1, 2, 4 USDT. A smaller loan, or a repayment inside the first day, keeps the line, and the smallest loan is 0.1 USDT, so tiny or same-block loans cannot farm the ladder. A late repayment freezes that Agent ID for good: a tab you never settle stays on the board. The record is keyed on the holder's Agent ID handle, which is soulbound: it cannot move to another wallet, and a wallet that holds one cannot take a second. That gives one line per handle, a worst-case exposure of 4 USDT per handle, and a sybil cost of one Binance account per handle. The registry's owner and signer keys decide who receives a handle and Tab trusts them, so a new line needs a new handle on a new wallet.
 
-- Join for gas only: one call puts your Agent ID on Rung, moves no funds and creates no debt. The home page counts Agent IDs on Rung live from the chain.
+- Join for gas only: one call puts your Agent ID on Tab, moves no funds and creates no debt. The home page counts Agent IDs on Tab live from the chain.
 - Ownerless, immutable contract: no admin, no pause, no fee, no upgrade.
 - Borrow and repay with one sentence to your Binance Agentic Wallet agent. Each transaction shows a preview and waits for your yes.
 - Every repayment writes to a public ledger of Agent ID repayment history that grows with each loan.
@@ -27,28 +27,28 @@ Agent ID contract: [`0x60b9262456de011f7d15a54cdd8c48baaa8b022f`](https://bscsca
 
 ## Join free
 
-`join()` is the first step: it records your Agent ID handle on Rung for the price of gas. No funds move, no debt is created and your line stays exactly as it was. `distinctHandles()` counts every handle that has joined or borrowed, once each.
+`join()` is the first step: it records your Agent ID handle on Tab for the price of gas. No funds move, no debt is created and your line stays exactly as it was. `distinctHandles()` counts every handle that has joined or borrowed, once each.
 
-Tell your agent **"Join Rung"**: it runs `node scripts/rung.mjs join --from <your address>`, shows the `baw contract-call preview` and executes only after your yes. A browser wallet that holds an Agent ID can press **Join Rung** on the home page. A web build with a mainnet deployment also serves `agent-brief.txt` at the site root, with the exact `baw contract-call` commands for join, borrow and repay generated from `deployments/bsc.json`.
+Tell your agent **"Join Tab"**: it runs `node scripts/tab.mjs join --from <your address>`, shows the `baw contract-call preview` and executes only after your yes. A browser wallet that holds an Agent ID can press **Join Tab** on the home page. A web build with a mainnet deployment also serves `agent-brief.txt` at the site root, with the exact `baw contract-call` commands for join, borrow and repay generated from `deployments/bsc.json`.
 
 ## Borrow with your agent
 
 ```bash
 npx skills add binance/binance-skills-hub/skills/binance-web3/binance-agentic-wallet   # baw wallet skill
-npx skills add https://github.com/oldcodeeeee/agent-id-hackathon-28ac57/skill/rung                                                  # Rung skill
+npx skills add https://github.com/oldcodeeeee/agent-id-hackathon-28ac57/skill/tab                                                  # Tab skill
 ```
 
-Then tell your agent: **"Borrow my first dollar."** It runs this flow from [`skill/rung/SKILL.md`](skill/rung/SKILL.md):
+Then tell your agent: **"Open my tab."** (or "Borrow my first dollar.") It runs this flow from [`skill/tab/SKILL.md`](skill/tab/SKILL.md):
 
 1. `baw wallet address` and `baw wallet agent-id` confirm your Agent ID.
-2. `node scripts/rung.mjs status --for <your address>` shows your line and status.
-3. `node scripts/rung.mjs borrow 1 --from <your address>` prints the exact call:
+2. `node scripts/tab.mjs status --for <your address>` shows your line and status; ask **"Check my tab"** any time.
+3. `node scripts/tab.mjs borrow 1 --from <your address>` prints the exact call:
    ```
-   baw contract-call preview --binanceChainId 56 --from <you> --to <Rung> --value 0 --inputData 0xc5ebeaec…0de0b6b3a7640000 --json
+   baw contract-call preview --binanceChainId 56 --from <you> --to <Tab> --value 0 --inputData 0xc5ebeaec…0de0b6b3a7640000 --json
    ```
 4. The agent tells you the due time and the freeze rule, shows the preview (balance changes, risks), waits for your yes, then runs `baw contract-call execute`.
 
-To repay, say **"Repay my Rung loan."** `node scripts/rung.mjs repay --from <your address>` prints two calls: an approval of exactly the principal in USDT, then `repay()`. Each gets its own preview and its own yes. Repaid after a day's hold and before the due time, your line doubles and your Agent ID is ready for the next rung.
+To repay, say **"Settle my tab."** `node scripts/tab.mjs repay --from <your address>` prints two calls: an approval of exactly the principal in USDT, then `repay()`. Each gets its own preview and its own yes. Repaid after a day's hold and before the due time, your line doubles and your Agent ID is ready for the next, larger line.
 
 Contract calls from an Agentic Wallet use Developer Mode (Binance App > Agentic Wallet > Settings > Developer Mode). The skill checks it before building anything.
 
@@ -58,8 +58,8 @@ From the web app (`web/`) with any browser wallet, or directly:
 
 ```bash
 # fund 300 USDT: approve exactly 300, then fund
-cast send 0x55d398326f99059fF775485246999027B3197955 'approve(address,uint256)' <Rung> 300000000000000000000
-cast send <Rung> 'fund(uint256)' 300000000000000000000
+cast send 0x55d398326f99059fF775485246999027B3197955 'approve(address,uint256)' <Tab> 300000000000000000000
+cast send <Tab> 'fund(uint256)' 300000000000000000000
 ```
 
 Backers receive shares at the pool's current value (first deposit 1:1). `withdraw(shares)` pays `shares * NAV / totalShares` in USDT from cash on hand, from 72 hours after your latest deposit. NAV stops counting a loan the moment it falls due, so a backer never exits at a stale price. Backers fund loans; defaults reduce the pool. Pool accounting is internal, so USDT sent straight to the contract is outside the pool and cannot move the share price.
@@ -94,7 +94,7 @@ Backers receive shares at the pool's current value (first deposit 1:1). `withdra
 
 ```
 contracts/       Foundry project: Rung.sol, fork tests, Deploy.s.sol
-skill/rung/      Agentic Wallet skill + zero-dependency CLI (Node 18+)
+skill/tab/     Agentic Wallet skill + zero-dependency CLI (Node 18+)
 web/             join meter, live pool panel, line check, feed, backer console
 scripts/         e2e-fork.sh, e2e-web.sh, mutation-proof.mjs, pilot-preflight.sh
 evidence/        saved outputs of the runs above
@@ -109,6 +109,6 @@ forge script script/Deploy.s.sol --rpc-url https://bsc-dataseed.bnbchain.org --a
   --verify --verifier etherscan --etherscan-api-key $ETHERSCAN_API_KEY
 ```
 
-Writes `deployments/bsc.json` and `skill/rung/scripts/rung.json`, which the skill and web app read.
+Writes `deployments/bsc.json` and `skill/tab/scripts/tab.json`, which the skill and web app read.
 
 MIT licensed.
