@@ -17,7 +17,7 @@ export function Feed() {
         <p className="mt-8 max-w-[30ch]">
           Joins, borrows, settlements and write-offs from the Tab contract. Handles come from the public Agent ID registry; wallet addresses are never shown.
         </p>
-        <p className="num mt-6 font-bold">{data ? `${fmtNum(data.total)} events on chain so far.` : ''}</p>
+        <p className="mt-6 font-bold">{data ? `${fmtNum(data.total)} events on chain so far.` : ''}</p>
       </header>
 
       <div className="md:col-span-7">

@@ -23,10 +23,10 @@ function NetworkBadge() {
   const age = okAt !== undefined ? Math.max(0, Math.round((now - okAt) / 1000)) : undefined;
   const stale = age !== undefined && age > 30;
   return (
-    <p className="num flex items-center gap-2 text-[length:var(--text-small)]" title={`Chain id ${CHAIN_ID}`}>
+    <p className="flex items-center gap-2 text-[length:var(--text-small)]" title={`Chain id ${CHAIN_ID}`}>
       <span className={`inline-block h-2.5 w-2.5 rounded-full ${error ? 'bg-alert' : stale ? 'bg-accent' : 'bg-good'}`} aria-hidden="true" />
       <span className="font-bold">{IS_BSC ? 'BNB Smart Chain' : 'Preview network'}</span>
-      <span>{error ? 'offline' : data !== undefined ? `block ${data.toLocaleString('en-US')}, read ${age ?? 0}s ago` : '...'}</span>
+      <span>{error ? 'offline' : data !== undefined ? <>block {data.toLocaleString('en-US')}<span className="hidden sm:inline">, read {age ?? 0}s ago</span></> : '...'}</span>
     </p>
   );
 }
@@ -46,7 +46,7 @@ function Header({ path }: { path: string }) {
       <a href={href('/')} className="text-[28px] font-extrabold leading-none tracking-[-0.06em] no-underline">
         Tab
       </a>
-      <nav aria-label="Main" className="order-3 flex w-full gap-6 md:order-none md:w-auto">
+      <nav aria-label="Main" className="order-3 flex w-full gap-5 whitespace-nowrap md:order-none md:w-auto md:gap-6">
         {link('/check', 'Check my tab')}
         {link('/feed', 'Activity')}
         {link('/back', 'Back the pool')}

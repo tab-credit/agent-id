@@ -29,7 +29,7 @@ grep -q FORK_READY /tmp/e2e-web-fork.txt || { echo "FAIL: fork never became read
 RUNG=$(sed -n 's/^RUNG_ADDRESS=//p' /tmp/e2e-web-fork.txt | tail -1)
 HANDLE_A=$(cast call --rpc-url $RPC $AGENT_ID 'handleOf(address)(string)' $HOLDER_A | tr -d '"')
 HANDLE_B=$(cast call --rpc-url $RPC $AGENT_ID 'handleOf(address)(string)' $HOLDER_B | tr -d '"')
-echo "fork $RPC, Rung $RUNG, A=$HANDLE_A.ai B=$HANDLE_B.ai"
+echo "fork $RPC, Tab $RUNG, A=$HANDLE_A.ai B=$HANDLE_B.ai"
 
 (cd "$WEB_DIR" && VITE_RUNG_ADDRESS=$RUNG VITE_RPC_URL=$RPC VITE_CHAIN_ID=31337 exec npx vite --port $WEB_PORT --strictPort > /tmp/e2e-web-vite.log 2>&1) &
 VITE=$!
@@ -42,7 +42,7 @@ PIN="tid=cdp('Target.createTarget', url='about:blank')['targetId']; import sys; 
 # page <route>: page text with newlines as " | ", then the page's scrollWidth on the last line
 page() {
   bh-multi run deepsurge "$PIN cdp('Emulation.setDeviceMetricsOverride', width=390, height=844, deviceScaleFactor=1, mobile=True); cdp('Page.navigate', url='http://localhost:$WEB_PORT/#/$1'); import time; time.sleep(8); import json; print('@@' + json.dumps({'t': js('document.body.innerText'), 'w': js('document.documentElement.scrollWidth')})); capture_screenshot('/tmp/e2e-web-shots/live-' + '$1'.replace('/', '-').replace('?', '-').replace('=', '-')[:40] + '.png'); cdp('Emulation.clearDeviceMetricsOverride'); cdp('Target.closeTarget', targetId=tid)" \
-    | sed -n 's/^.*@@//p' | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);console.log(j.t.replace(/\n+/g,' | '));console.log(j.w)})"
+    | sed -n 's/^.*@@//p' | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);console.log(j.t.replace(/\u00a0/g,' ').replace(/\n+/g,' | '));console.log(j.w)})"
 }
 # check <route> <name> <needle...>: every needle must appear; width must fit 390; no dust decimals
 check() {
@@ -60,14 +60,14 @@ check() {
   if echo "$text" | grep -qE '[0-9]\.[0-9]{5,}'; then bad "$name shows dust decimals"; else ok "$name shows no dust decimals"; fi
 }
 
-check "check?a=$HOLDER_A" "/check borrower A" "$HANDLE_A.ai" "OVERDUE" "CREDIT LINE | 2 USDT" "REPAID ON TIME | 1x" "Open loan | Principal | 2 USDT" "past due" "!left"
-check "check?a=$HOLDER_B" "/check defaulter B" "$HANDLE_B.ai" "FROZEN" "CREDIT LINE | 1 USDT" "REPAID ON TIME | 0x" "the handle cannot move to another wallet"
+check "check?a=$HOLDER_A" "/check borrower A" "$HANDLE_A.ai" "Overdue" "Credit line | 2 USDT" "Settled on time | 1x" "Open tab | Principal | 2 USDT" "past due" "!left"
+check "check?a=$HOLDER_B" "/check defaulter B" "$HANDLE_B.ai" "Frozen" "Credit line | 1 USDT" "Settled on time | 0x" "the handle cannot move to another wallet"
 check "feed" "/feed" "$HANDLE_B.ai written off" "$HANDLE_A.ai repaid on time" "$HANDLE_A.ai borrowed | 2 USDT" "8 events on chain" "$HANDLE_A.ai joined" "wallet addresses are never shown"
-check "" "/" "3 / 30" "Join Rung" "3 loans made" "1 repaid on time" "1 written off" "POOL NAV | 297 USDT" "· read"
-check "back" "/back" "POOL NAV"
+check "" "/" "3 / 30" "Join Tab" "3 names are on the board" "3 tabs, 1 settled on time" "USDT written off" "297 USDT in the pool" "block "
+check "back" "/back" "The pool is worth 297 USDT"
 
 # The Join button, pressed for real: a browser wallet stub that forwards to the fork, where the account is impersonated.
-# join_as <address>: loads the home page with that wallet, presses Join Rung, prints the page text
+# join_as <address>: loads the home page with that wallet, presses Join Tab, prints the page text
 join_as() {
   cast rpc --rpc-url $RPC anvil_impersonateAccount "$1" >/dev/null
   # setBalance reads the account upstream first, and public fork RPCs rate limit: retry, never click without gas
@@ -75,14 +75,14 @@ join_as() {
   # deepsurge carries a real wallet extension: the stub is pinned so nothing can replace it, and the button is
   # pressed only when window.ethereum is the stub
   local stub="Object.defineProperty(window,'ethereum',{configurable:false,get:()=>window.__stub,set(){}});window.__stub={__stub:true,on(){},request:async({method,params})=>{if(method==='eth_requestAccounts'||method==='eth_accounts')return['$1'];const r=await fetch('$RPC',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params:params||[]})});const j=await r.json();if(j.error)throw Object.assign(new Error(j.error.message),j.error);return j.result}}"
-  bh-multi run deepsurge "$PIN cdp('Emulation.setDeviceMetricsOverride', width=390, height=844, deviceScaleFactor=1, mobile=True); cdp('Page.addScriptToEvaluateOnNewDocument', source=\"\"\"$stub\"\"\"); cdp('Page.navigate', url='http://localhost:$WEB_PORT/#/'); import time, json; time.sleep(7); js(\"window.ethereum?.__stub && [...document.querySelectorAll('button')].find(b=>b.textContent==='Join Rung').click()\"); time.sleep(8); print('@@' + json.dumps(js('document.body.innerText'))); js(\"document.getElementById('join-h').scrollIntoView()\"); capture_screenshot('/tmp/e2e-web-shots/join-$1.png'); cdp('Emulation.clearDeviceMetricsOverride'); cdp('Target.closeTarget', targetId=tid)" \
+  bh-multi run deepsurge "$PIN cdp('Emulation.setDeviceMetricsOverride', width=390, height=844, deviceScaleFactor=1, mobile=True); cdp('Page.addScriptToEvaluateOnNewDocument', source=\"\"\"$stub\"\"\"); cdp('Page.navigate', url='http://localhost:$WEB_PORT/#/'); import time, json; time.sleep(7); js(\"window.ethereum?.__stub && [...document.querySelectorAll('button')].find(b=>b.textContent==='Join Tab').click()\"); time.sleep(8); print('@@' + json.dumps(js('document.body.innerText'))); js(\"document.getElementById('join-h').scrollIntoView()\"); capture_screenshot('/tmp/e2e-web-shots/join-$1.png'); cdp('Emulation.clearDeviceMetricsOverride'); cdp('Target.closeTarget', targetId=tid)" \
     | sed -n 's/^.*@@//p' | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).replace(/\n+/g,' | ')))"
 }
 rung_call() { cast call --rpc-url $RPC $RUNG "$@" | awk '{print $1}'; }
 FRESH=0x000000000000000000000000000000000000f2e5 # holds the handle the e2e had the registry owner mint; never joined
 [ "$(rung_call 'joinedOf(address)(bool)' $FRESH)" = false ] && ok "fresh Agent ID has not joined before the click" || bad "fresh wallet already joined"
 text=$(join_as $FRESH) || bad "browser join run failed"
-for n in "Joined. Your Agent ID is on Rung." "4 / 30" "pilotfresh1.ai joined"; do
+for n in "Joined. Your Agent ID is on Tab." "4 / 30" "pilotfresh1.ai joined"; do
   if echo "$text" | grep -qF -- "$n"; then ok "after pressing Join the page shows '$n'"; else bad "after pressing Join the page is missing '$n'"; fi
 done
 [ "$(rung_call 'joinedOf(address)(bool)' $FRESH)" = true ] && ok "chain: the click joined that Agent ID" || bad "chain: the Agent ID is not joined after the click"
