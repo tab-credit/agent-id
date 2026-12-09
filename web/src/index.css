@@ -4,7 +4,7 @@
 
 @theme {
   --font-display: 'Schibsted Grotesk Variable', system-ui, sans-serif;
-  --font-code: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  --font-code: 'IBM Plex Mono', ui-monospace, Menlo, monospace; /* taste-skill-ignore: commands in code boxes */
   --color-ground: #e4e6e2;
   --color-surface: #d3d6d1;
   --color-ink: #14191b;

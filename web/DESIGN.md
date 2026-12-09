@@ -1,27 +1,19 @@
-# Design: Rung
+# Design: Tab
 
 Locked design system. Pages defer to it.
 
-## System
-- Genre: editorial utility. A paper slip handed to one person, now a credit ladder.
-- Theme: custom, "warm paper, ink, one rubber-stamp red".
-- Structure: hero states the ladder, pool stats live beside it, a public check answers one address, activity reads as a feed of slips, the two write paths are join (gas only, with a 30-bar meter of Agent IDs) and back the pool.
+## Idea
+The tab kept under your name behind the counter. The live count of Agent IDs on Tab is written as chalk tally marks on a board, five to a gate, one mark per name. A tab that is never settled stays on the board for good.
 
-## Tokens
-- Paper e9e1cd page, f6f0e0 slip, e0d6bc sunken. Ink 1d1a15, ink-soft 5a5346, rule c9bd9c. Stamp b8321c (one job: the verdict stamp and errors).
-- Faces: Bricolage Grotesque (display and UI, tracking -0.03em on display, -0.01em on h2) and IBM Plex Mono (amounts, addresses, handles, commands; tabular figures).
-- Scale (px): 12 / 14 / 16 / 20 / 28 / 44 to 72 display. Spacing on 8: 8 16 24 32 48 64. Radius 4 on slips, 999 only on dots.
-- Color split 70/20/10: paper 70, ink 20, stamp 10.
-- Atmosphere: static paper grain (SVG noise, 5 percent) over a flat paper ground.
+## System
+- Direction: the sentence is the layout. The hero is one sentence, "Put it on my tab", with a strip of a real 1901 general store ledger standing where the last word would be.
+- Ground: cool stone (e4e6e2), surface step d3d6d1, ink 14191b. The board is a field of slate (1e2629) with chalk (eef1ee). One accent, chalk-yellow e1ac10, on the action only.
+- Type: Schibsted Grotesk throughout, weight 800 at tracking -0.045em for display. Five sizes: 14, 20, 32, a fluid head size, a display size. IBM Plex Mono only inside command boxes.
+- Corners square. No rules, no shadows, no gradients.
+- Pictures: public domain and CC archive photographs of counters, ledgers and tally sticks, credited in the footer.
 
 ## Motion
-One page-load move: slips settle in with a 40ms stagger (opacity and translateY 8px). One state move: the verdict stamp presses in (scale 1.2 to 1, opacity). Press is scale 0.97. Transform and opacity only. All motion off under prefers-reduced-motion.
+The ledger strip opens like a shutter, the tally marks are drawn in stroke by stroke, each section rises once as it enters, the hardware store aisle drifts. Transform and opacity only, all off under prefers-reduced-motion.
 
-## Voice
-Plain sentences, verbs on buttons, answer first. Amounts carry units. No acronyms without a gloss the first time.
-
-## Refusals
-No purple or violet gradient. No dark neon. No Inter. No card inside a card. No big-metric hero template. No token logos from unverified sources. The check page reads any address without connecting it; a wallet connects only to join (home) or to back the pool.
-
-## Structure sources
-Sablier tab strip and mono data, Merkl time-left column and row count, Binance Alpha key/value facts and pinned mobile action bar, Flighty two-line state then next step, Our World in Data serif display with a single red rule, Uniswap review sentence before signing.
+## Routes
+#/ home (hero with live board and Join Tab, pool in one sentence, four agent commands on a slider, lines table, latest activity, check, questions), #/check, #/feed, #/back.

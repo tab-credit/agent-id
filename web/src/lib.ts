@@ -159,4 +159,4 @@ const JOIN_ERRORS: Record<string, string> = {
 export const joinErrorText = (e: unknown): string | undefined => JOIN_ERRORS[rungRevert(e)?.errorName ?? ''];
 
 export const lockedMessage = (until: bigint) =>
-  `Withdrawals unlock at ${fmtDateTime(Number(until))}. Backer shares stay locked for 72 hours after each fund.`;
+  `Withdrawals open at ${fmtDateTime(Number(until))}. Backer shares stay locked for 72 hours after each fund.`;
