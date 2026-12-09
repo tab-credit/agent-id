@@ -10,9 +10,9 @@ const dur = f => parseFloat(execFileSync('ffprobe', ['-v','error','-show_entries
 let t = LEAD; const segs = []; let prevScene = null;
 for (const s of vo.segments) {
   const src = audioDir + '/' + s.id + '.wav', out = outDir + '/trim/' + s.id + '.wav';
-  execFileSync('ffmpeg', ['-y','-loglevel','error','-i',src,'-af','silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.12,areverse,atempo=1.1,loudnorm=I=-19:TP=-1.5:LRA=7','-ar','44100','-ac','1',out]);
+  if (!fs.existsSync(out) || fs.statSync(out).mtimeMs < fs.statSync(src).mtimeMs) execFileSync('ffmpeg', ['-y','-loglevel','error','-i',src,'-af','silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.12,areverse,atempo=1.1,loudnorm=I=-19:TP=-1.5:LRA=7','-ar','44100','-ac','1',out]);
   const d = dur(out);
-  if (prevScene !== null) t += (s.scene !== prevScene ? GAP_SCENE : GAP_IN);
+  if (prevScene !== null) t += (s.id === 's17' ? 1.4 : s.scene !== prevScene ? GAP_SCENE : GAP_IN);
   segs.push({id: s.id, scene: s.scene, cap: s.cap, start: t, end: t + d, file: out});
   t += d; prevScene = s.scene;
 }

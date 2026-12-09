@@ -5,7 +5,7 @@
    "id": "s01",
    "scene": 1,
    "text": "A Binance agent wallet holds twenty-three cents or less. No credit history, and it needs one dollar.",
-   "cap": "An Agent ID wallet: 0.23 USD or less. No credit history."
+   "cap": "A Binance agent wallet: 0.23 USD or less. No credit history."
   },
   {
    "id": "s02",
@@ -29,7 +29,7 @@
    "id": "s05",
    "scene": 2,
    "text": "Binance gives each user one Agent ID: a name on the blockchain that cannot be sent to another wallet.",
-   "cap": "Agent ID: a name.ai that cannot move wallets. One per Binance user."
+   "cap": "Agent ID: a name.ai you cannot transfer. One per Binance user."
   },
   {
    "id": "s06",
@@ -41,7 +41,7 @@
    "id": "s07",
    "scene": 3,
    "text": "Pay it back on time and your tab doubles. One dollar, then two, then four.",
-   "cap": "Settle on time: your tab doubles. 1, 2, 4 USDT."
+   "cap": "A tab is a 1 USDT loan. Settle it on time and it doubles."
   },
   {
    "id": "s08",
@@ -65,7 +65,7 @@
    "id": "s11",
    "scene": 4,
    "text": "Your Binance agent wallet shows each step first. Nothing moves until you say yes.",
-   "cap": "Preview first. Nothing moves until you confirm."
+   "cap": "Your Binance Agentic Wallet previews every step. Nothing moves until you confirm."
   },
   {
    "id": "s12",
@@ -88,14 +88,14 @@
   {
    "id": "s15",
    "scene": 5,
-   "text": "A day later: settle my tab. Approve exactly one dollar, then repay.",
+   "text": "A day later: settle my tab. Approve exactly one dollar, then repay it.",
    "cap": "\"settle my tab\": approve exactly 1 USDT, then repay."
   },
   {
    "id": "s16",
    "scene": 5,
    "text": "On time. My line is now two dollars.",
-   "cap": "On time. Line: 2 USDT."
+   "cap": "On time. Credit line: 2 USDT."
   },
   {
    "id": "s17",

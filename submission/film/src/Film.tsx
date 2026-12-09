@@ -8,7 +8,8 @@ const SceneShell: React.FC<{dur: number; children: React.ReactNode}> = ({dur, ch
   const f = useCurrentFrame();
   const enter = pop(f, 0, T, out), exit = interpolate(f, [dur - T, dur], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: inn});
   const x = (1 - enter) * 520 - exit * 520;
-  return <AbsoluteFill style={{transform: 'translateX(' + x + 'px)', opacity: Math.min(1, enter * 2) * (1 - exit * 0.6)}}>{children}</AbsoluteFill>;
+  const push = 1 + 0.045 * (f / dur);
+  return <AbsoluteFill style={{transform: 'translateX(' + x + 'px) scale(' + push + ')', opacity: Math.min(1, enter * 2) * (1 - exit * 0.6)}}>{children}</AbsoluteFill>;
 };
 
 const Caption: React.FC<{segs: Seg[]}> = ({segs}) => {
@@ -55,13 +56,21 @@ const Browser: React.FC<{clip: string; x: number; y: number; w: number; start?: 
 /* ---------- scene 1: the wallet, the lenders that say no ---------- */
 const S1: React.FC = () => {
   const f = useCurrentFrame(); const b1 = useBeat('s01'), b2 = useBeat('s02');
+  const dotsOut = 1 - pop(f, b2.s, 14, inn);
   const card = pop(f, 0, 26);
   const cents = Math.round(interpolate(f, [8, 52], [0, 23], {extrapolateRight: 'clamp', easing: out}));
   const lenders = [{n: 'aave.png', t: 'Aave'}, {n: 'morpho.png', t: 'Morpho'}, {n: 'venus.png', t: 'Venus'}];
-  const cardX = interpolate(f, [b2.s - 8, b2.s + 22], [560, 170], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: io});
+  const cardX = 170;
   return (
     <AbsoluteFill>
-      <div style={{position: 'absolute', left: cardX, top: 210, width: 560, opacity: card, transform: 'translateY(' + (1 - card) * 40 + 'px)'}}>
+      <div style={{position: 'absolute', left: 1020, top: 190, width: 760, opacity: dotsOut}}>
+        <div style={{display: 'grid', gridTemplateColumns: 'repeat(21, 1fr)', gap: 9}}>
+          {Array.from({length: 309}).map((_, i) => { const a = pop(f, 20 + (i % 21) * 1.2 + Math.floor(i / 21) * 1.6, 12); const hi = i % 21 === 10 && Math.floor(i / 21) === 7; return <div key={i} style={{width: 24, height: 24, borderRadius: 12, background: hi ? C.accent : C.line, opacity: a, transform: 'scale(' + (0.4 + a * 0.6) + ')'}} />; })}
+        </div>
+        <div style={{fontFamily: inter, fontWeight: 700, fontSize: 34, color: C.ink, marginTop: 30, opacity: pop(f, 70, 14)}}>309 Agent ID holders, read from BNB Chain</div>
+        <div style={{fontFamily: inter, fontSize: 24, color: C.mute, marginTop: 6, opacity: pop(f, 78, 14)}}>One dot per wallet. The median holds 0.23 USD or less.</div>
+      </div>
+      <div style={{position: 'absolute', left: cardX, top: 230, width: 560, opacity: card, transform: 'translateY(' + (1 - card) * 40 + 'px)'}}>
         <Panel style={{padding: 34, height: 520}}>
           <div style={{display: 'flex', alignItems: 'center', gap: 14}}><Icon k="wallet" size={40} color={C.accent} /><div style={{fontFamily: inter, fontWeight: 700, fontSize: 30, color: C.ink}}>Agent ID wallet</div></div>
           <div style={{fontFamily: inter, fontWeight: 800, fontSize: 130, color: C.ink, letterSpacing: -4, marginTop: 36, fontVariantNumeric: 'tabular-nums'}}>0.{String(cents).padStart(2, '0')}<span style={{fontSize: 40, color: C.mute, marginLeft: 12, letterSpacing: 0}}>USD</span></div>
@@ -90,7 +99,7 @@ const S1: React.FC = () => {
                 <div style={{opacity: denied, transform: 'scale(' + (0.6 + denied * 0.4) + ')', display: 'flex', alignItems: 'center', gap: 10, color: C.bad, fontFamily: inter, fontWeight: 700, fontSize: 28}}><Icon k="x" size={34} color={C.bad} w={3} />Denied</div>
               </Panel>
             </div>
-            <div style={{position: 'absolute', left: 520 + (1080 - 520) * go + 40, top: y + 43, opacity: go > 0.01 ? 1 : 0}}><Coin size={64} label="1" /></div>
+            <div style={{position: 'absolute', left: 520 + (1000 - 520) * go + 40, top: y + 43, opacity: go > 0.01 ? 1 : 0}}><Coin size={64} label="1" /></div>
           </React.Fragment>
         );
       })}
@@ -108,7 +117,7 @@ const S2: React.FC = () => {
   return (
     <AbsoluteFill>
       {fin.map((l, i) => { const a = pop(f, 4 + i * 12, 20) * p3; return (
-        <div key={l.t} style={{position: 'absolute', left: 190 + i * 780, top: 200, width: 720, opacity: a, transform: 'translateY(' + (1 - a) * 50 + 'px)'}}>
+        <div key={l.t} style={{position: 'absolute', left: 190 + i * 780, top: 300, width: 720, opacity: a, transform: 'translateY(' + (1 - a) * 50 + 'px)'}}>
           <Panel style={{padding: '30px 34px', display: 'flex', alignItems: 'center', gap: 28}}>
             <Logo name={l.n} size={110} />
             <div><div style={{fontFamily: inter, fontWeight: 700, fontSize: 44, color: C.ink}}>{l.t}</div>
@@ -131,7 +140,7 @@ const S2: React.FC = () => {
       <div style={{position: 'absolute', left: 0, top: 0, width: 1920, height: 1080, opacity: p5}}>
         <div style={{position: 'absolute', left: 250, top: 220, transform: 'scale(' + (0.85 + p5 * 0.15) + ')'}}>
           <Panel style={{padding: '44px 56px', border: '2px solid ' + C.accent, width: 680}}>
-            <div style={{display: 'flex', alignItems: 'center', gap: 16, color: C.accent, fontFamily: inter, fontWeight: 700, fontSize: 26, letterSpacing: 2}}><Icon k="lock" size={30} color={C.accent} />SOULBOUND</div>
+            <div style={{display: 'flex', alignItems: 'center', gap: 16, color: C.accent, fontFamily: inter, fontWeight: 700, fontSize: 26, letterSpacing: 2}}><Icon k="lock" size={30} color={C.accent} />SOULBOUND <span style={{fontWeight: 500, letterSpacing: 0, color: C.mute, fontSize: 24}}>cannot be transferred</span></div>
             <div style={{fontFamily: inter, fontWeight: 800, fontSize: 78, color: C.ink, letterSpacing: -2, marginTop: 14, whiteSpace: 'nowrap'}}>your-name<span style={{color: C.accent}}>.ai</span></div>
             <div style={{fontFamily: inter, fontSize: 26, color: C.mute, marginTop: 6}}>Agent ID</div>
           </Panel>
@@ -172,7 +181,7 @@ const S3: React.FC = () => {
       <div style={{position: 'absolute', left: 120, top: 830, display: 'flex', gap: 14}}>
         {['No fee', 'No collateral'].map((t, i) => { const a = pop(f, b8.s + i * 12, 14); return <div key={t} style={{opacity: a, transform: 'scale(' + (0.85 + a * 0.15) + ')', border: '1px solid ' + C.good, color: C.good, borderRadius: 999, padding: '8px 22px', fontFamily: inter, fontWeight: 700, fontSize: 28, display: 'flex', alignItems: 'center', gap: 10}}><Icon k="check" size={26} color={C.good} w={3} />{t}</div>; })}
       </div>
-      <Browser clip="home.mp4" x={960} y={140} w={930} start={6} rate={2.2} from={20} zoom={[[0, 960, 230, 1.45], [b7.s, 960, 230, 1.45], [b7.s + 40, 850, 600, 1.6], [b8.s + 30, 850, 600, 1.6]]} />
+      <Browser clip="home.mp4" x={960} y={140} w={930} start={6} rate={2.2} from={20} zoom={[[0, 900, 400, 1.4], [b7.s, 900, 400, 1.4], [b7.s + 40, 850, 600, 1.6], [b8.s + 30, 850, 600, 1.6]]} />
     </AbsoluteFill>
   );
 };
@@ -203,13 +212,13 @@ const S4: React.FC = () => {
         <Node x={1360} y={190} w={470} title="Tab" sub="0xa5A0…8Af4f  BNB Chain" icon={<TabMark size={36} />} a={nodeC} />
         <div style={{position: 'absolute', left: 560, top: 252, width: 140, height: 3, background: C.line}} /><div style={{position: 'absolute', left: 1220, top: 252, width: 140, height: 3, background: C.line}} />
         <div style={{position: 'absolute', left: 560 + 140 * pk1, top: 214 + 0, opacity: pk1 > 0 && pk1 < 1 ? 1 : 0, fontFamily: mono, fontSize: 18, background: C.accent, color: C.ground, padding: '4px 10px', borderRadius: 8, fontWeight: 700}}>balanceOf</div>
-        <div style={{position: 'absolute', left: 716, top: 336, opacity: ok, transform: 'scale(' + (0.8 + ok * 0.2) + ')', fontFamily: mono, fontSize: 24, color: C.good, display: 'flex', alignItems: 'center', gap: 10}}><Icon k="check" size={28} color={C.good} w={3} />balanceOf(wallet) = 1</div>
+        <div style={{position: 'absolute', left: 716, top: 336, opacity: ok, transform: 'scale(' + (0.8 + ok * 0.2) + ')', fontFamily: mono, fontSize: 24, color: C.good, display: 'flex', alignItems: 'center', gap: 10}}><Icon k="check" size={28} color={C.good} w={3} />Holds an Agent ID: yes</div>
         {/* packet 2: Agent ID handle to Tab */}
         <div style={{position: 'absolute', left: 1220 + 140 * pk2, top: 214, opacity: pk2 > 0 && pk2 < 1 ? 1 : 0, fontFamily: mono, fontSize: 18, background: C.accent, color: C.ground, padding: '4px 10px', borderRadius: 8, fontWeight: 700}}>handleOf</div>
         <div style={{position: 'absolute', left: 1360, top: 340, width: 470, zIndex: 2, opacity: rec, transform: 'translateY(' + (1 - rec) * 30 + 'px)'}}>
           <Panel style={{padding: 24, border: '1.5px solid ' + C.accent}}>
-            <div style={{fontFamily: mono, fontSize: 18, color: C.mute}}>record key</div>
-            <div style={{fontFamily: mono, fontSize: 22, color: C.accent, fontWeight: 700, margin: '4px 0 14px'}}>keccak256(handleOf(wallet))</div>
+            <div style={{fontFamily: mono, fontSize: 18, color: C.mute}}>record kept under the name, not the address</div>
+            <div style={{height: 12}} />
             <div style={{fontFamily: inter, fontWeight: 800, fontSize: 40, color: C.ink}}>your-name<span style={{color: C.accent}}>.ai</span></div>
             {[['line', '1 USDT'], ['on-time repayments', '0'], ['frozen', 'false']].map(([k, v]) => <div key={k} style={{display: 'flex', justifyContent: 'space-between', fontFamily: inter, fontSize: 24, color: C.mute, marginTop: 8}}><span>{k}</span><span style={{color: C.ink, fontWeight: 600}}>{v}</span></div>)}
           </Panel>
@@ -256,8 +265,8 @@ const Term: React.FC<{lines: L[]; x: number; y: number; w: number; h: number}> =
         {[0, 1, 2].map(i => <div key={i} style={{width: 11, height: 11, borderRadius: 6, background: C.line}} />)}<div style={{marginLeft: 14, fontFamily: mono, fontSize: 15, color: C.mute}}>agent: binance-agentic-wallet + tab skills</div>
       </div>
       <div style={{padding: '18px 24px', display: 'flex', flexDirection: 'column', gap: 9, justifyContent: 'flex-end', height: h - 38}}>
-        {vis.slice(-11).map((l, i) => { const n = Math.min(l.t.length, Math.floor((f - l.at) * (l.speed || 2.6))); const typing = n < l.t.length;
-          return <div key={l.at + l.t} style={{fontFamily: mono, fontSize: l.k === 'user' ? 31 : 26, lineHeight: 1.3, color: color(l.k), fontWeight: l.k === 'user' ? 700 : 400, whiteSpace: 'pre-wrap'}}>{l.k === 'user' ? '> ' : ''}{l.t.slice(0, n)}{typing && <span style={{background: C.accent, color: C.accent}}>_</span>}</div>; })}
+        {vis.slice(-10).map((l, i) => { const n = Math.min(l.t.length, Math.floor((f - l.at) * (l.speed || 2.6))); const typing = n < l.t.length;
+          return <div key={l.at + l.t} style={{fontFamily: mono, fontSize: l.k === 'user' ? 30 : 24, lineHeight: 1.3, color: color(l.k), fontWeight: l.k === 'user' ? 700 : 400, whiteSpace: 'pre-wrap'}}>{l.k === 'user' ? '> ' : ''}{l.t.slice(0, n)}{typing && <span style={{background: C.accent, color: C.accent}}>_</span>}</div>; })}
       </div>
     </div>
   );
@@ -267,28 +276,29 @@ const S5: React.FC = () => {
   const lines: L[] = [
     {at: b12.s + 2, t: 'join Tab', k: 'user', speed: 1.3},
     {at: b12.s + 22, t: 'your-name.ai can join Tab. Gas only: no funds move, no debt.', k: 'agent'},
-    {at: b12.s + 44, t: 'preview: balance changes: none', k: 'dim'},
+    {at: b12.s + 44, t: 'baw contract-call preview: no funds move', k: 'dim'},
     {at: b12.s + 58, t: 'yes', k: 'user', speed: 0.6},
     {at: b13.s + 2, t: 'open my tab', k: 'user', speed: 1.3},
-    {at: b13.s + 22, t: 'baw wallet agent-id: claimed true', k: 'dim'},
-    {at: b13.s + 36, t: 'tab status: CanBorrow, line 1 USDT', k: 'ok'},
+    {at: b13.s + 22, t: 'Agent ID found: your-name.ai', k: 'dim'},
+    {at: b13.s + 36, t: 'Status: can borrow. Credit line: 1 USDT', k: 'ok'},
     {at: b13.s + 52, t: '1 USDT, no fee. Due in 72 hours. Repay late and this name is frozen for good.', k: 'agent', speed: 1.8},
-    {at: b14.s + 4, t: 'preview: +1 USDT incoming, risks: none', k: 'dim'},
+    {at: b14.s + 4, t: 'baw contract-call preview: +1 USDT, risks: none', k: 'dim'},
     {at: b14.s + 34, t: 'yes', k: 'user', speed: 0.6},
-    {at: b14.s + 52, t: 'BROADCASTED: 1 USDT received', k: 'ok'},
+    {at: b14.s + 52, t: 'Sent. 1 USDT received.', k: 'ok'},
     {at: b15.s + 4, t: 'settle my tab', k: 'user', speed: 1.3},
     {at: b15.s + 22, t: '1. approve exactly 1 USDT', k: 'agent'},
     {at: b15.s + 34, t: '2. repay()', k: 'agent'},
     {at: b15.s + 46, t: 'yes, yes', k: 'user', speed: 0.8},
-    {at: b16.s + 2, t: 'Repaid on time. Line: 1 USDT -> 2 USDT', k: 'ok', speed: 1.6},
+    {at: b16.s + 2, t: 'Repaid on time. Credit line: 1 USDT -> 2 USDT', k: 'ok', speed: 1.6},
   ];
   const day2 = pop(f, b15.s - 6, 12) * (1 - pop(f, b15.s + 20, 10, inn));
-    const rise = pop(f, b16.s + 20, 20);
+    const rise = pop(f, b16.s + 6, 18);
   return (
     <AbsoluteFill>
-      <Term lines={lines} x={70} y={110} w={900} h={790} />
-      <Browser clip="back.mp4" x={1000} y={130} w={880} start={4} rate={0.7} zoom={[[0, 960, 330, 1.3], [b15.s - 20, 960, 330, 1.3], [b15.s + 10, 960, 800, 1.2]]} />
-      <div style={{position: 'absolute', left: 1010 + 40, top: 700, opacity: rise, transform: 'translateY(' + (1 - rise) * 40 + 'px)', width: 770}}>
+      <Term lines={lines} x={50} y={150} w={790} h={620} />
+      <div style={{opacity: f < b14.e - 6 ? 1 : 0}}><Browser clip="home.mp4" x={860} y={150} w={1010} start={4} rate={1} from={Math.max(0, 435 - b12.s)} zoom={[[0, 725, 520, 1.7]]} /></div>
+      {f >= b14.e - 6 && <Sequence from={b14.e - 6}><Browser clip="back.mp4" x={860} y={150} w={1010} start={-40} rate={0.7} zoom={[[0, 960, 330, 1.3], [b15.s - (b14.e - 6) + 10, 960, 330, 1.3], [b15.s - (b14.e - 6) + 40, 960, 800, 1.2]]} /></Sequence>}
+      <div style={{position: 'absolute', left: 900, top: 740, opacity: rise, transform: 'translateY(' + (1 - rise) * 40 + 'px)', width: 930}}>
         <Panel style={{padding: 26, background: 'rgba(20,24,31,.96)', border: '2px solid ' + C.accent, display: 'flex', alignItems: 'center', gap: 28}}>
           <div style={{fontFamily: inter, fontSize: 26, color: C.mute}}>Your line</div>
           <div style={{fontFamily: inter, fontWeight: 800, fontSize: 64, color: C.mute, fontVariantNumeric: 'tabular-nums', textDecoration: 'line-through'}}>1</div><Icon k="arrow" size={40} color={C.accent} w={3} />
@@ -330,14 +340,20 @@ const S6: React.FC = () => {
   );
 };
 
+const BrandChip: React.FC<{total: number; first: number}> = ({first}) => {
+  const f = useCurrentFrame(); const a = pop(f, 4, 16) * (1 - pop(f, first - 6, 10, inn));
+  return <div style={{position: 'absolute', left: 48, top: 30, display: 'flex', alignItems: 'center', gap: 12, opacity: a}}><TabMark size={40} /><div style={{fontFamily: inter, fontWeight: 800, fontSize: 34, color: C.ink, letterSpacing: -1}}>Tab</div><div style={{fontFamily: inter, fontWeight: 500, fontSize: 24, color: C.mute, marginLeft: 8}}>borrow 1 USDT on your name.ai</div></div>;
+};
+
 export const Film: React.FC<{p: {total: number; scenes: {n: number; from: number; to: number}[]; segs: Seg[]}}> = ({p}) => {
   const comps = [S1, S2, S3, S4, S5, S6];
   return (
     <AbsoluteFill style={{background: C.ground}}>
       {p.scenes.map((sc, i) => { const S = comps[sc.n - 1]; const dur = sc.to - sc.from + T; return (
         <Sequence key={sc.n} from={sc.from} durationInFrames={dur}>
-          <Ctx.Provider value={{segs: p.segs, scenes: p.scenes, sceneFrom: sc.from}}><SceneShell dur={dur}><S /></SceneShell></Ctx.Provider>
+          <Ctx.Provider value={{segs: p.segs, scenes: p.scenes, sceneFrom: sc.from}}><SceneShell dur={dur}><div style={{position: 'absolute', inset: 0, transform: 'translateY(' + ([0, 90, 0, 70, 0, 0][sc.n - 1]) + 'px)'}}><S /></div></SceneShell></Ctx.Provider>
         </Sequence>); })}
+      <BrandChip total={p.total} first={p.scenes[5].from} />
       <Caption segs={p.segs} />
       <Audio src={staticFile('audio/narration.wav')} />
     </AbsoluteFill>
