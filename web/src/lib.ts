@@ -6,8 +6,8 @@ export const STATUS = ['CanBorrow', 'HasLoan', 'Overdue', 'Frozen', 'NoAgentId',
 export type StatusName = (typeof STATUS)[number];
 
 export const STATUS_LABEL: Record<StatusName, string> = {
-  CanBorrow: 'Can borrow',
-  HasLoan: 'Loan open',
+  CanBorrow: 'Can open a tab',
+  HasLoan: 'Tab open',
   Overdue: 'Overdue',
   Frozen: 'Frozen',
   NoAgentId: 'No Agent ID',
@@ -15,10 +15,10 @@ export const STATUS_LABEL: Record<StatusName, string> = {
 };
 
 export const STATUS_TEXT: Record<StatusName, string> = {
-  CanBorrow: 'This Agent ID can borrow now. Borrow your full line, hold it at least a day, repay on time and the line doubles.',
-  HasLoan: 'A loan is open on this Agent ID. Repay the full line on time after holding it a day to double it.',
-  Overdue: 'The loan is past its deadline. Repay now to clear the debt; the Agent ID is frozen either way.',
-  Frozen: 'This Agent ID is frozen for good. A late repayment freezes the handle permanently.',
+  CanBorrow: 'This Agent ID can open a tab now. Borrow your full line, hold it at least a day, settle it on time and your tab doubles.',
+  HasLoan: 'A tab is open on this Agent ID. Settle the full line on time after holding it a day to double it.',
+  Overdue: 'The tab is past its deadline. Settle it now to clear the debt; the Agent ID is frozen either way.',
+  Frozen: 'This Agent ID is frozen for good. A tab that is never settled on time stays on the board and freezes the handle permanently.',
   NoAgentId: 'This address holds no Agent ID. Claim one in the Binance App under Wallet, then Agent ID.',
   PoolEmpty: 'The pool has no USDT on hand. Back the pool to reopen lending.',
 };
@@ -39,7 +39,7 @@ export const KIND_LABEL: Record<KindName, string> = {
 export const hasAmount = (kind: KindName) => kind !== 'WrittenOff' && kind !== 'Joined';
 
 export const JOIN_GOAL = 30;
-export const joinPrompt = 'Use the rung skill to join Rung on BNB Chain with my Agentic Wallet';
+export const joinPrompt = 'Use the tab skill to join Tab on BNB Chain with my Agentic Wallet';
 
 // Mirrors Rung.TERM (72 hours) and Rung.MIN_HOLD (24 hours) in contracts/src/Rung.sol.
 export const TERM_SECONDS = 72 * 3600;
@@ -60,7 +60,7 @@ export const RUNGS = [
   { units: 4n * 10n ** 18n, label: '4 USDT', note: 'two on-time climbs', height: 100 },
 ] as const;
 
-export const CLIMB_RULE = 'Hold a day, repay the full line on time, climb a rung';
+export const CLIMB_RULE = 'Hold a day, settle the full line on time, and your tab doubles';
 
 export const isAddr = (s: string): s is `0x${string}` => isAddress(s, { strict: false });
 export const shortAddr = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`;
@@ -117,15 +117,15 @@ export function ago(time: number, now: number): string {
   return `${Math.floor(s / 86400)}d ago`;
 }
 
-/** The prompt a user hands to their agent so the rung skill runs the borrow flow. */
+/** The prompt a user hands to their agent so the tab skill runs the borrow flow. */
 export const borrowPrompt = (address: string) =>
-  `Use the rung skill to check my credit line and borrow USDT on BNB Chain for wallet ${address}`;
+  `Use the tab skill to open my tab on BNB Chain for wallet ${address}`;
 
 export const repayPrompt = (address: string) =>
-  `Use the rung skill to repay my Rung loan on BNB Chain for wallet ${address}`;
+  `Use the tab skill to settle my tab on BNB Chain for wallet ${address}`;
 
-/** CLI commands from the rung skill, shown for users who run it by hand. */
-export const rungCommand = (cmd: string) => `node skill/rung/scripts/rung.mjs ${cmd}`;
+/** CLI commands from the tab skill, shown for users who run it by hand. */
+export const tabCommand = (cmd: string) => `node skill/tab/scripts/tab.mjs ${cmd}`;
 
 /** Walks a viem error chain for a Rung custom error. */
 export function rungRevert(e: unknown): { errorName: string; args?: readonly unknown[] } | undefined {
@@ -153,7 +153,7 @@ export function lockedUntilFromError(e: unknown): bigint | undefined {
 
 const JOIN_ERRORS: Record<string, string> = {
   NoAgentId: 'This wallet holds no Agent ID. If your Agent ID lives in your Agentic Wallet, ask your agent to join.',
-  AlreadyJoined: 'This Agent ID has already joined Rung.',
+  AlreadyJoined: 'This Agent ID has already joined Tab.',
   HandleFrozen: 'This Agent ID is frozen after a late loan and cannot join.',
 };
 export const joinErrorText = (e: unknown): string | undefined => JOIN_ERRORS[rungRevert(e)?.errorName ?? ''];

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ago, borrowPrompt, climbWindow, fmtUsdt, isAddr, nextLine, parseAmount, repayPrompt, rungCommand, STATUS, timeLeft, hasAmount, joinErrorText, KIND, lockedUntilFromError } from './lib.ts';
+import { ago, borrowPrompt, climbWindow, fmtUsdt, isAddr, nextLine, parseAmount, repayPrompt, tabCommand, STATUS, timeLeft, hasAmount, joinErrorText, KIND, lockedUntilFromError } from './lib.ts';
 import { encodeErrorResult } from 'viem';
 import { rungAbi } from './abi.ts';
 
@@ -59,9 +59,9 @@ test('ago formats recent timestamps', () => {
 
 test('agent prompts and CLI commands are exact', () => {
   const addr = '0xDf9fADB31CbBb4674811daEBd49A7d920D37fE8D';
-  assert.equal(borrowPrompt(addr), `Use the rung skill to check my credit line and borrow USDT on BNB Chain for wallet ${addr}`);
-  assert.equal(repayPrompt(addr), `Use the rung skill to repay my Rung loan on BNB Chain for wallet ${addr}`);
-  assert.equal(rungCommand('borrow 1 --from 0xabc'), 'node skill/rung/scripts/rung.mjs borrow 1 --from 0xabc');
+  assert.equal(borrowPrompt(addr), `Use the tab skill to open my tab on BNB Chain for wallet ${addr}`);
+  assert.equal(repayPrompt(addr), `Use the tab skill to settle my tab on BNB Chain for wallet ${addr}`);
+  assert.equal(tabCommand('borrow 1 --from 0xabc'), 'node skill/tab/scripts/tab.mjs borrow 1 --from 0xabc');
 });
 
 test('climbWindow opens 24h after borrow and closes at the due time', () => {

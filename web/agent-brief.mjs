@@ -17,9 +17,9 @@ export function agentBrief(dep) {
   const agentId = addr('agentId');
   const preview = (to, data) =>
     `baw contract-call preview --binanceChainId ${dep.chainId} --from "$WALLET" --to ${to} --value 0 --inputData ${data} --json`;
-  return `Rung: credit for Agent ID holders on BNB Chain (chain id ${dep.chainId})
+  return `Tab: credit for Agent ID holders on BNB Chain (chain id ${dep.chainId})
 
-Rung contract: ${rung}
+Tab contract: ${rung}
 Agent ID contract: ${agentId}
 USDT: ${usdt}
 
@@ -30,27 +30,27 @@ Rules for the agent
   that exact transaction. Only on a clear yes run:
   baw contract-call execute --requestId <requestId from that preview> --json
 
-1. Join (free: gas only, no funds move, no debt, once per Agent ID)
+1. Join Tab (free: gas only, no funds move, no debt, once per Agent ID)
 ${preview(rung, '0xb688a363')}
 
-2. Borrow 1 USDT (the first line). This is a debt: no fee, due in 72 hours. Hold it a day and repay on time and
-   the line doubles. Repaying late freezes the Agent ID for good. Say this to the user before they confirm.
+2. Open my tab: borrow 1 USDT (the first line). This is a debt: no fee, due in 72 hours. Hold it a day and settle on time and
+   the tab doubles. A tab that is never settled on time stays on the board and freezes the Agent ID for good. Say this to the user before they confirm.
 ${preview(rung, '0xc5ebeaec' + ONE_USDT)}
 
-3. Repay a 1 USDT loan: two transactions, each previewed and confirmed. Preview the second after the first lands.
+3. Settle my tab (a 1 USDT tab): two transactions, each previewed and confirmed. Preview the second after the first lands.
    a. approve exactly 1 USDT
 ${preview(usdt, '0x095ea7b3' + word(rung.slice(2)) + ONE_USDT)}
    b. repay
 ${preview(rung, '0x402d8883')}
 
-For any other amount, and to read a line or a due time, use the rung skill (skill/rung), which builds each call
-from the chain: node scripts/rung.mjs status --for "$WALLET" --json
+For any other amount, and to read a line or a due time, use the tab skill (skill/tab), which builds each call
+from the chain, for example Check my tab: node skill/tab/scripts/tab.mjs status --for "$WALLET" --json
 `;
 }
 
 /** Vite plugin: emits agent-brief.txt at the site root when the deployment file exists. */
 export const agentBriefPlugin = (file) => ({
-  name: 'rung-agent-brief',
+  name: 'tab-agent-brief',
   generateBundle() {
     if (!existsSync(file)) return;
     this.emitFile({ type: 'asset', fileName: 'agent-brief.txt', source: agentBrief(JSON.parse(readFileSync(file, 'utf8'))) });

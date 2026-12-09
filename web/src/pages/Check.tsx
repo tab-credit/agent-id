@@ -1,33 +1,27 @@
 import { useLoad } from '../hooks.ts';
 import { isAddr, shortAddr } from '../lib.ts';
-import { borrowPrompt, climbWindow, fmtDateTime, fmtUsdt, fmtNum, MIN_HOLD_SECONDS, nextLine, repayPrompt, rungCommand, STATUS_LABEL, STATUS_TEXT, timeLeft } from '../lib.ts';
+import { borrowPrompt, climbWindow, fmtDateTime, fmtUsdt, fmtNum, MIN_HOLD_SECONDS, nextLine, repayPrompt, tabCommand, STATUS_LABEL, STATUS_TEXT, timeLeft } from '../lib.ts';
 import { loadCheck } from '../data.ts';
 import type { Address } from '../chain.ts';
 import { EXAMPLE_BORROWER } from '../config.ts';
-import { CardSkeleton, CopyBox, Empty, ErrorBox, Stamp } from '../ui.tsx';
+import { CardSkeleton, CopyBox, Empty, ErrorBox, Fig, Rise } from '../ui.tsx';
 import { WalletCheck } from '../check.tsx';
 import { href } from '../route.ts';
 
 const RESULTS = [
-  { label: 'Can borrow', text: 'The line is open. Borrow the full line, hold a day, repay on time to climb.' },
-  { label: 'Loan open', text: 'A loan is open or overdue. Repay by the deadline; late freezes the handle.' },
-  { label: 'Frozen', text: 'Frozen is permanent. A late repay or write-off locks that Agent ID forever.' },
+  { label: 'Can open a tab', text: 'The line is open. Borrow the full line, hold a day, settle on time to climb.' },
+  { label: 'Tab open', text: 'A tab is open or overdue. Settle by the deadline; late freezes the handle.' },
+  { label: 'Frozen', text: 'Frozen is permanent. A late settlement or write-off locks that Agent ID for good.' },
 ];
+
+const CLIMB = 'Borrow the full line, hold it at least 24 hours and settle within 72 hours. Your tab doubles up to 4 USDT. A tab never settled on time freezes the Agent ID for good.';
 
 export function Check({ addr }: { addr: string }) {
   return (
-    <div className="mx-auto max-w-6xl py-10 md:py-14">
-      <header className="max-w-2xl">
-        <h1 className="text-4xl font-extrabold tracking-[-0.03em] md:text-5xl">Check your line</h1>
-      </header>
-      <div className="mt-8">
-        {!addr ? (
-          <Prompt />
-        ) : !isAddr(addr) ? (
-          <Invalid addr={addr} />
-        ) : (
-          <Result addr={addr as Address} />
-        )}
+    <div className="py-16 md:py-24">
+      <h1 className="text-[length:var(--text-head)]">Check my tab</h1>
+      <div className="mt-14">
+        {!addr ? <Prompt /> : !isAddr(addr) ? <Invalid addr={addr} /> : <Result addr={addr as Address} />}
       </div>
     </div>
   );
@@ -36,46 +30,39 @@ export function Check({ addr }: { addr: string }) {
 function Prompt() {
   const example = EXAMPLE_BORROWER && isAddr(EXAMPLE_BORROWER) ? EXAMPLE_BORROWER : '';
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-      <div className="min-w-0 space-y-6">
-        <WalletCheck path="/check" addr="" label="Check a wallet" />
-        <section aria-labelledby="results-h">
-          <h2 id="results-h" className="text-xl font-bold tracking-tight">
-            What a check can say
-          </h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            {RESULTS.map((r) => (
-              <div key={r.label} className="slip p-4">
-                <p className="text-sm font-semibold">{r.label}</p>
-                <p className="mt-1 text-sm text-soft">{r.text}</p>
-              </div>
-            ))}
-          </div>
-        </section>
+    <div className="grid gap-x-8 gap-y-12 md:grid-cols-12">
+      <div className="space-y-6 md:col-span-6">
+        <WalletCheck path="/check" addr="" label="Look up an address" />
         {example && (
-          <p className="text-sm text-soft">
+          <p>
             No address handy?{' '}
-            <a className="btn btn-ghost" href={href('/check', { a: example })}>
+            <a className="link" href={href('/check', { a: example })}>
               Try an example
             </a>
           </p>
         )}
       </div>
-      <aside className="space-y-4">
-        <section className="slip p-5">
-          <h2 className="font-semibold">The climb rule</h2>
-          <p className="mt-2 text-sm text-soft">
-            Borrow the full line, hold it at least 24 hours and repay within 72 hours. The line doubles up to 4 USDT. Late repayment freezes the Agent ID for good.
-          </p>
-        </section>
-      </aside>
+      <section aria-labelledby="results-h" className="md:col-span-5 md:col-start-8">
+        <h2 id="results-h" className="text-[length:var(--text-lead)] leading-none">
+          What a check can say
+        </h2>
+        <dl className="mt-8 space-y-6">
+          {RESULTS.map((r) => (
+            <div key={r.label}>
+              <dt className="font-extrabold">{r.label}</dt>
+              <dd>{r.text}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-10 font-bold">{CLIMB}</p>
+      </section>
     </div>
   );
 }
 
 function Invalid({ addr }: { addr: string }) {
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="max-w-3xl space-y-6">
       <ErrorBox message={`"${addr}" is not a wallet address. It starts with 0x and has 40 more characters.`} />
       <WalletCheck path="/check" addr="" label="Try another address" />
     </div>
@@ -85,154 +72,100 @@ function Invalid({ addr }: { addr: string }) {
 function Result({ addr }: { addr: Address }) {
   const { data, error, loading, reload } = useLoad(() => loadCheck(addr), [addr]);
 
-  if (error)
-    return (
-      <div className="mx-auto max-w-3xl py-8">
-        <ErrorBox message={error} onRetry={reload} />
-      </div>
-    );
-  if (loading && !data)
-    return (
-      <div className="mx-auto max-w-3xl py-8">
-        <CardSkeleton rows={5} />
-      </div>
-    );
-  if (!data)
-    return (
-      <div className="mx-auto max-w-3xl py-8">
-        <Empty>Nothing to show.</Empty>
-      </div>
-    );
+  if (error) return <div className="max-w-3xl"><ErrorBox message={error} onRetry={reload} /></div>;
+  if (loading && !data) return <div className="max-w-3xl"><CardSkeleton rows={5} /></div>;
+  if (!data) return <div className="max-w-3xl"><Empty>Nothing to show.</Empty></div>;
 
   const { status, loan, handle, cash, now: nowSec } = data;
   const name = handle ? `${handle}.ai` : shortAddr(addr);
   const dueSoon = status === 'HasLoan' && loan.dueAt > nowSec && loan.dueAt - nowSec <= MIN_HOLD_SECONDS;
+  const bad = status === 'Frozen' || status === 'Overdue';
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="min-w-0 space-y-6">
-        <section className="slip p-6 sm:p-8">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-sm font-semibold uppercase tracking-[0.08em] text-soft">Credit check</p>
-              <h2 className="mt-2 break-all text-3xl font-extrabold tracking-[-0.03em] md:text-4xl">{name}</h2>
-              <p className="num mt-2 break-all text-sm text-soft">{addr}</p>
-            </div>
-            <Stamp tone={status === 'Frozen' || status === 'Overdue' ? 'red' : status === 'CanBorrow' ? 'plain' : 'ink'}>
-              {STATUS_LABEL[status]}
-            </Stamp>
-          </div>
-          <p className="mt-5 border-t border-rule pt-5 text-soft">{STATUS_TEXT[status]}</p>
-          {status !== 'NoAgentId' && (
-            <dl className="mt-6 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-[4px] bg-sunk px-4 py-3">
-                <dt className="text-xs font-semibold uppercase tracking-[0.08em] text-soft">Credit line</dt>
-                <dd className="num mt-1 text-2xl font-semibold">{fmtUsdt(loan.line)} USDT</dd>
-              </div>
-              <div className="rounded-[4px] bg-sunk px-4 py-3">
-                <dt className="text-xs font-semibold uppercase tracking-[0.08em] text-soft">Repaid on time</dt>
-                <dd className="num mt-1 text-2xl font-semibold">{fmtNum(loan.onTimeRepays)}x</dd>
-              </div>
-              <div className="rounded-[4px] bg-sunk px-4 py-3">
-                <dt className="text-xs font-semibold uppercase tracking-[0.08em] text-soft">Pool cash</dt>
-                <dd className="num mt-1 text-2xl font-semibold">{fmtUsdt(cash)} USDT</dd>
-              </div>
+    <div className="grid gap-x-8 gap-y-16 md:grid-cols-12">
+      <section className="min-w-0 md:col-span-7" aria-labelledby="who-h">
+        <h2 id="who-h" className="break-all text-[length:var(--text-head)]">{name}</h2>
+        <p className="num mt-3 break-all text-[length:var(--text-small)]">{addr}</p>
+        <p className={`verdict mt-12 ${bad ? 'text-alert' : ''}`}>{STATUS_LABEL[status]}</p>
+        <p className="mt-6 max-w-[34ch]">{STATUS_TEXT[status]}</p>
+        {status !== 'NoAgentId' && (
+          <dl className="mt-12 grid gap-8 sm:grid-cols-3">
+            <Fig label="Credit line" value={`${fmtUsdt(loan.line)} USDT`} />
+            <Fig label="Settled on time" value={`${fmtNum(loan.onTimeRepays)}x`} />
+            <Fig label="Pool cash" value={`${fmtUsdt(cash)} USDT`} />
+          </dl>
+        )}
+      </section>
+
+      <div className="min-w-0 space-y-12 md:col-span-5">
+        {(status === 'HasLoan' || status === 'Overdue') && (
+          <Rise as="section" aria-labelledby="loan-h" className="surface p-6 md:p-8">
+            <h2 id="loan-h" className="text-[length:var(--text-lead)] leading-none">Open tab</h2>
+            <dl className="mt-6 grid gap-6 sm:grid-cols-2">
+              <Fig label="Principal" value={`${fmtUsdt(loan.principal)} USDT`} />
+              <Fig label="Due" value={loan.dueAt ? timeLeft(loan.dueAt, nowSec) : '-'} />
             </dl>
-          )}
+            {dueSoon && <p className="mt-3 font-bold text-alert">Due within a day.</p>}
+            {status === 'HasLoan' && loan.dueAt > 0 && (
+              <p className="mt-4">
+                Your tab doubles if settled after {fmtDateTime(climbWindow(loan.dueAt).after)} and before {fmtDateTime(climbWindow(loan.dueAt).before)}.
+              </p>
+            )}
+            {loan.writtenOff && <p className="mt-4 font-bold text-alert">This tab was already written off. Settling returns the USDT to the pool; the Agent ID stays frozen.</p>}
+            <div className="mt-8">
+              <p className="label">Settle through your agent</p>
+              <CopyBox value={repayPrompt(addr)} />
+              <p className="hint">Settling is two transactions: an exact USDT approval, then the repay. Each gets its own preview and confirmation in the agent flow.</p>
+            </div>
+          </Rise>
+        )}
+
+        {status === 'CanBorrow' && (
+          <Rise as="section" aria-labelledby="borrow-h" className="surface p-6 md:p-8">
+            <h2 id="borrow-h" className="text-[length:var(--text-lead)] leading-none">Open my tab</h2>
+            <p className="mt-6">
+              Borrow {fmtUsdt(loan.line)} USDT or less, no fee, due in 72 hours, minimum 0.1 USDT. To double it, borrow the full line, hold it at least a day and settle on time: your tab grows to {fmtUsdt(nextLine(loan.line))} USDT.
+            </p>
+            <div className="mt-8">
+              <p className="label">Ask your agent</p>
+              <CopyBox value={borrowPrompt(addr)} />
+              <p className="hint">The tab skill previews the exact transaction and waits for your confirmation. This site never sends a borrow transaction.</p>
+            </div>
+            <div className="mt-6">
+              <p className="label">Or run the CLI</p>
+              <CopyBox value={tabCommand(`borrow ${fmtUsdt(loan.line)} --from ${addr}`)} />
+            </div>
+          </Rise>
+        )}
+
+        {status === 'PoolEmpty' && (
+          <section className="surface p-6 md:p-8">
+            <h2 className="text-[length:var(--text-lead)] leading-none">Pool is empty</h2>
+            <p className="mt-6">The pool has no USDT on hand, so new tabs are paused. Back the pool to reopen lending for this line.</p>
+            <a className="btn btn-quiet mt-6 !bg-ground" href={href('/back')}>Back the pool</a>
+          </section>
+        )}
+
+        {status === 'NoAgentId' && (
+          <section className="surface p-6 md:p-8">
+            <h2 className="text-[length:var(--text-lead)] leading-none">Get an Agent ID first</h2>
+            <p className="mt-6">Agent IDs are issued in the Binance App under Wallet, then Agent ID. Once this address holds one, check again.</p>
+          </section>
+        )}
+
+        {status === 'Frozen' && (
+          <section className="surface p-6 md:p-8">
+            <p>Frozen is permanent. The record belongs to the handle, and the handle cannot move to another wallet.</p>
+          </section>
+        )}
+
+        <section>
+          <h2 className="font-extrabold">The climb rule</h2>
+          <p className="mt-2">{CLIMB}</p>
         </section>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          {(status === 'HasLoan' || status === 'Overdue') && (
-            <section className="slip p-6" aria-labelledby="loan-h">
-              <h2 id="loan-h" className="text-xl font-semibold tracking-tight">Open loan</h2>
-              <dl className="mt-4 grid gap-4 sm:grid-cols-2">
-                <div>
-                  <dt className="text-sm text-soft">Principal</dt>
-                  <dd className="num text-2xl font-semibold">{fmtUsdt(loan.principal)} USDT</dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-soft">Due</dt>
-                  <dd className={`num text-2xl font-semibold ${dueSoon ? 'text-warn' : ''}`}>{loan.dueAt ? timeLeft(loan.dueAt, nowSec) : '-'}</dd>
-                </div>
-              </dl>
-              {status === 'HasLoan' && loan.dueAt > 0 && (
-                <p className="mt-3 text-sm text-soft">
-                  Climbs if repaid after {fmtDateTime(climbWindow(loan.dueAt).after)} and before {fmtDateTime(climbWindow(loan.dueAt).before)}.
-                </p>
-              )}
-              {loan.writtenOff && <p className="mt-3 text-sm text-stamp font-semibold">This loan was already written off. Repaying returns the USDT to the pool; the Agent ID stays frozen.</p>}
-              <div className="mt-5">
-                <p className="label">Repay through your agent</p>
-                <CopyBox value={repayPrompt(addr)} />
-                <p className="hint">Repay is two transactions: an exact USDT approval, then repay. Each gets its own preview and confirmation in the agent flow.</p>
-              </div>
-            </section>
-          )}
-
-          {status === 'CanBorrow' && (
-            <section className="slip p-6" aria-labelledby="borrow-h">
-              <h2 id="borrow-h" className="text-xl font-semibold tracking-tight">Borrow on this line</h2>
-              <p className="mt-2 text-soft">
-                Borrow {fmtUsdt(loan.line)} USDT or less, no fee, due in 72 hours, minimum 0.1 USDT. To climb, borrow the
-                full line, hold it at least a day and repay on time: the line doubles to {fmtUsdt(nextLine(loan.line))} USDT.
-              </p>
-              <div className="mt-5">
-                <p className="label">Ask your agent</p>
-                <CopyBox value={borrowPrompt(addr)} />
-                <p className="hint">The rung skill previews the exact transaction and waits for your confirmation. This site never sends a borrow transaction.</p>
-              </div>
-              <div className="mt-4">
-                <p className="label">Or run the CLI</p>
-                <CopyBox value={rungCommand(`borrow ${fmtUsdt(loan.line)} --from ${addr}`)} />
-              </div>
-            </section>
-          )}
-
-          {status === 'PoolEmpty' && (
-            <section className="slip p-6 md:col-span-2">
-              <h2 className="text-xl font-semibold tracking-tight">Pool is empty</h2>
-              <p className="mt-2 text-soft">
-                The pool has no USDT on hand, so new borrows are paused. Back the pool to reopen lending for this line.
-              </p>
-              <a className="btn btn-ghost mt-5" href={href('/back')}>
-                Back the pool
-              </a>
-            </section>
-          )}
-
-          {status === 'NoAgentId' && (
-            <section className="slip p-6 md:col-span-2">
-              <h2 className="text-xl font-semibold tracking-tight">Get an Agent ID first</h2>
-              <p className="mt-2 text-soft">
-                Agent IDs are issued in the Binance App under Wallet, then Agent ID. Once this address holds one, check again.
-              </p>
-            </section>
-          )}
-
-          {status === 'Frozen' && (
-            <section className="slip p-6 md:col-span-2">
-              <p className="text-soft">
-                Frozen is permanent. The record belongs to the handle, and the handle cannot move to another wallet.
-              </p>
-            </section>
-          )}
-        </div>
-
-        <footer className="text-sm text-soft">
-          <a className="underline" href={href('/check')}>
-            Check another address
-          </a>
-        </footer>
+        <a className="link" href={href('/check')}>Check another address</a>
       </div>
-
-      <aside className="space-y-4">
-        <section className="slip p-5">
-          <h2 className="font-semibold">The climb rule</h2>
-          <p className="mt-2 text-sm text-soft">
-            Borrow the full line, hold it at least 24 hours and repay within 72 hours. The line doubles up to 4 USDT. Late repayment freezes the Agent ID for good.
-          </p>
-        </section>
-      </aside>
     </div>
   );
 }

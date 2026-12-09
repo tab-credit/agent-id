@@ -23,79 +23,90 @@ function NetworkBadge() {
   const age = okAt !== undefined ? Math.max(0, Math.round((now - okAt) / 1000)) : undefined;
   const stale = age !== undefined && age > 30;
   return (
-    <p className="num flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" title={`Chain id ${CHAIN_ID}`}>
-      <span className={`inline-block h-2 w-2 rounded-full ${error ? 'bg-stamp' : stale ? 'bg-warn' : 'bg-good'}`} aria-hidden="true" />
-      <span>
-        {IS_BSC ? (
-          'BNB Smart Chain'
-        ) : (
-          <>
-            <span className="sm:hidden">Preview</span>
-            <span className="hidden sm:inline">Preview network</span>
-          </>
-        )}
-      </span>
-      <span className="text-soft">
-        {error ? 'offline' : data !== undefined ? `block ${data.toLocaleString('en-US')} · read ${age ?? 0}s ago` : '...'}
-      </span>
+    <p className="num flex items-center gap-2 text-[length:var(--text-small)]" title={`Chain id ${CHAIN_ID}`}>
+      <span className={`inline-block h-2.5 w-2.5 rounded-full ${error ? 'bg-alert' : stale ? 'bg-accent' : 'bg-good'}`} aria-hidden="true" />
+      <span className="font-bold">{IS_BSC ? 'BNB Smart Chain' : 'Preview network'}</span>
+      <span>{error ? 'offline' : data !== undefined ? `block ${data.toLocaleString('en-US')}, read ${age ?? 0}s ago` : '...'}</span>
     </p>
   );
 }
 
 function Header({ path }: { path: string }) {
-  const link = (to: string, label: string, match: (p: string) => boolean) => (
+  const link = (to: string, label: string) => (
     <a
       href={href(to)}
-      aria-current={match(path) ? 'page' : undefined}
-      className={`rounded-[4px] px-3 py-2 font-semibold hover:bg-sunk aria-[current=page]:bg-ink aria-[current=page]:text-slip`}
+      aria-current={path === to ? 'page' : undefined}
+      className="font-bold underline decoration-transparent decoration-2 underline-offset-8 transition-[text-decoration-color] hover:decoration-ink aria-[current=page]:decoration-ink"
     >
       {label}
     </a>
   );
   return (
-    <header className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 pt-5 md:px-8">
-      <a href={href('/')} className="flex items-baseline gap-2 text-2xl font-extrabold tracking-[-0.04em] no-underline">
-        Rung
-        <span className="num text-xs font-medium tracking-normal text-soft">credit ladder</span>
+    <header className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 pt-5 md:px-8">
+      <a href={href('/')} className="text-[28px] font-extrabold leading-none tracking-[-0.06em] no-underline">
+        Tab
       </a>
-      <nav aria-label="Main" className="order-3 flex w-full gap-1 md:order-none md:w-auto">
-        {link('/', 'Pool', (p) => p === '/')}
-        {link('/check', 'Check', (p) => p === '/check')}
-        {link('/feed', 'Activity', (p) => p === '/feed')}
-        {link('/back', 'Back the pool', (p) => p === '/back')}
+      <nav aria-label="Main" className="order-3 flex w-full gap-6 md:order-none md:w-auto">
+        {link('/check', 'Check my tab')}
+        {link('/feed', 'Activity')}
+        {link('/back', 'Back the pool')}
       </nav>
       <NetworkBadge />
     </header>
   );
 }
 
-function Trust() {
+const CREDITS: { title: string; by: string; licence: string; url: string }[] = [
+  { title: 'Millinery Book Ledger', by: 'William Samuel Clark', licence: 'public domain', url: 'https://commons.wikimedia.org/wiki/File:Millinery_Book_Ledger_-_DPLA_-_4e890e62dfe17d454d20da31c89554c8_(page_199).jpg' },
+  { title: 'Millinery Book Ledger, cash page', by: 'William Samuel Clark', licence: 'public domain', url: 'https://commons.wikimedia.org/wiki/File:Millinery_Book_Ledger_-_DPLA_-_4e890e62dfe17d454d20da31c89554c8_(page_105).jpg' },
+  { title: 'Rural North Carolina General Store', by: 'U.S. Food and Drug Administration', licence: 'public domain', url: 'https://commons.wikimedia.org/wiki/File:Rural_North_Carolina_General_Store_(FDA166)_(8228048934).jpg' },
+  { title: 'Hoare Hardware Store, Tekoa, 1900', by: 'DPLA', licence: 'public domain', url: 'https://commons.wikimedia.org/wiki/File:Hoare_Hardware_Store_(interior),_Tekoa,_Washington,_1900_-_DPLA_-_668da5ed96029bda8b82b824227c60ff.jpg' },
+  { title: 'SAM PC 1 Tally sticks', by: 'Wikimedia Commons', licence: 'CC BY 3.0', url: 'https://commons.wikimedia.org/w/index.php?curid=8725556' },
+];
+
+function Close() {
   return (
-    <footer className="mx-auto mt-24 w-full max-w-[1200px] px-5 pb-12 md:px-8">
-      <div className="slip grid gap-6 p-6 md:grid-cols-[1.4fr_1fr]">
-        <div>
-          <p className="text-xl font-semibold tracking-tight">No owner. No admin. No fee.</p>
-          <p className="mt-2 max-w-prose text-soft">
-            The contract has no privileged key. A loan is a debt: repay on time and the line doubles, repay late and that
-            Agent ID is frozen forever. The feed shows handles only, resolved from the public Agent ID registry.
+    <footer className="on-board mt-40 overflow-hidden bg-board text-chalk">
+      <div className="mx-auto grid w-full max-w-[1440px] gap-x-8 gap-y-12 px-5 pt-24 md:grid-cols-12 md:px-8 md:pt-32">
+        <div className="md:col-span-7">
+          <h2 className="text-[length:var(--text-head)]">Open a tab on your name.ai.</h2>
+          <p className="mt-8 max-w-[34ch]">
+            No owner, no admin, no fee. A tab you never settle on time stays on the board for good: that Agent ID is frozen.
           </p>
+          <a className="btn mt-10" href={href('/check')}>
+            Check my tab
+          </a>
         </div>
-        <dl className="space-y-2 text-sm">
-          <div className="flex justify-between gap-4">
-            <dt className="text-soft">Rung contract</dt>
+        <dl className="space-y-5 md:col-span-4 md:col-start-9">
+          <div>
+            <dt className="text-[length:var(--text-small)] font-bold">Tab contract</dt>
             <dd>{RUNG ? <ExplorerLink kind="address" value={RUNG} /> : <span className="num">not configured</span>}</dd>
+            <dd className="text-[length:var(--text-small)]">The verified source on BscScan is named Rung.</dd>
           </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-soft">Agent ID contract</dt>
+          <div>
+            <dt className="text-[length:var(--text-small)] font-bold">Agent ID contract</dt>
             <dd>
               <ExplorerLink kind="address" value={AGENT_ID} />
             </dd>
           </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-soft">Source</dt>
-            <dd>{IS_BSC && RUNG ? <a className="num text-sm underline" href={`${EXPLORER}/address/${RUNG}#code`} target="_blank" rel="noopener noreferrer">BscScan code</a> : <span className="num">preview network</span>}</dd>
+          <div>
+            <dt className="text-[length:var(--text-small)] font-bold">Source code</dt>
+            <dd>{IS_BSC && RUNG ? <a className="link" href={`${EXPLORER}/address/${RUNG}#code`} target="_blank" rel="noopener noreferrer">Verified on BscScan</a> : <span>preview network</span>}</dd>
           </div>
         </dl>
+      </div>
+      <p className="mx-auto mt-24 w-full max-w-[1440px] px-5 text-[length:var(--text-small)] leading-relaxed md:px-8">
+        Pictures:{' '}
+        {CREDITS.map((c, i) => (
+          <span key={c.url}>
+            <a className="link" href={c.url} target="_blank" rel="noopener noreferrer">{c.title}</a>, {c.by}, {c.licence}, via Wikimedia Commons{i < CREDITS.length - 1 ? '; ' : '.'}
+          </span>
+        ))}
+      </p>
+      <div aria-hidden="true" className="mx-auto mt-6 h-[22vw] w-full max-w-[1440px] select-none overflow-hidden px-5 md:px-8">
+        <p className="whitespace-nowrap text-[34vw] font-extrabold leading-[0.8] tracking-[-0.07em] md:text-[30vw]" style={{ transform: 'translateY(8%)' }}>
+          Tab
+        </p>
       </div>
     </footer>
   );
@@ -104,22 +115,31 @@ function Trust() {
 export function App() {
   const { path, params } = useRoute();
   const addr = params.get('a') ?? '';
+  useEffect(() => {
+    document.documentElement.classList.add('js');
+  }, []);
   let page;
-  if (!RUNG) page = <div className="mx-auto max-w-[1200px] px-5 py-16 md:px-8"><ErrorBox message="No Rung contract is configured for this build." /></div>;
+  if (!RUNG) page = <div className="mx-auto max-w-[1440px] px-5 py-16 md:px-8"><ErrorBox message="No Tab contract is configured for this build." /></div>;
   else if (path === '/feed') page = <Feed />;
   else if (path === '/back') page = <Back />;
   else if (path === '/check') page = <Check addr={addr} />;
   else page = <Home addr={addr} />;
   return (
     <>
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-[60] focus:m-2 focus:bg-ink focus:p-2 focus:text-slip">
+      <svg width="0" height="0" aria-hidden="true" className="absolute">
+        <filter id="chalk" x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n" />
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="3.5" />
+        </filter>
+      </svg>
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-[60] focus:m-2 focus:bg-ink focus:p-2 focus:text-ground">
         Skip to content
       </a>
       <Header path={path} />
-      <main id="main" className="mx-auto w-full max-w-[1200px] px-5 md:px-8">
+      <main id="main" className="mx-auto w-full max-w-[1440px] px-5 md:px-8">
         {page}
       </main>
-      <Trust />
+      <Close />
     </>
   );
 }

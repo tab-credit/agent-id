@@ -28,17 +28,17 @@ export function WalletCheck({
     go(path, { a: t });
   };
   return (
-    <form onSubmit={submit} className="slip p-5" aria-labelledby={headingId}>
-      <h2 id={headingId} className="text-xl font-semibold tracking-tight">
+    <form onSubmit={submit} className="surface p-6 md:p-8" aria-labelledby={headingId}>
+      <h2 id={headingId} className="text-[length:var(--text-lead)] leading-none">
         {label}
       </h2>
-      <label htmlFor={inputId} className="label mt-3">
+      <label htmlFor={inputId} className="label mt-6">
         {fieldLabel}
       </label>
       <div className="flex flex-col gap-3 sm:flex-row">
         <input
           id={inputId}
-          className="field num text-sm"
+          className="field num !bg-ground"
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="0x..."
@@ -51,13 +51,13 @@ export function WalletCheck({
           Check
         </button>
       </div>
-      <p id={hintId} className={`hint ${bad ? 'text-stamp font-semibold' : ''}`}>
+      <p id={hintId} className={`hint ${bad ? '!text-alert font-bold' : ''}`}>
         {bad
           ? 'That is not a wallet address. It starts with 0x and has 40 more characters.'
-          : 'Paste your own address. Rung only reads public chain data and never asks you to connect, scan or sign in.'}
+          : 'Paste your own address. Tab only reads public chain data and never asks you to connect, scan or sign in.'}
       </p>
       {addr && (
-        <button type="button" className="mt-3 text-sm underline" onClick={() => go(path)}>
+        <button type="button" className="link mt-4 text-[length:var(--text-small)]" onClick={() => go(path)}>
           Clear address
         </button>
       )}

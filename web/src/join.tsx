@@ -8,28 +8,32 @@ import { fmtNum, JOIN_GOAL, joinErrorText, joinPrompt } from './lib.ts';
 import { CopyBox, ExplorerLink } from './ui.tsx';
 import { connect, ensureChain, hasWallet, walletClient } from './wallet.ts';
 
-/** One bar per Agent ID up to the goal, filled by the live distinctHandles() count. */
-function Meter({ count }: { count: number | undefined }) {
+/** One chalk mark per Agent ID up to the goal, written by the live distinctHandles() count. Five marks make a gate. */
+function Tally({ count }: { count: number | undefined }) {
+  const n = Math.min(count ?? 0, JOIN_GOAL);
   return (
-    <div>
-      <p className="flex items-baseline gap-2">
-        <span className="num text-4xl font-semibold tracking-tight">
-          {count === undefined ? '..' : fmtNum(count)} / {JOIN_GOAL}
-        </span>
-        <span className="text-sm text-soft">Agent IDs on Rung</span>
-      </p>
-      <div
-        className="mt-3 grid grid-cols-[repeat(15,minmax(0,1fr))] gap-1"
-        role="meter"
-        aria-label="Agent IDs on Rung"
-        aria-valuemin={0}
-        aria-valuemax={JOIN_GOAL}
-        aria-valuenow={Math.min(count ?? 0, JOIN_GOAL)}
-      >
-        {Array.from({ length: JOIN_GOAL }, (_, i) => (
-          <span key={i} className={`h-5 rounded-[2px] ${i < (count ?? 0) ? 'bg-good' : 'bg-sunk shadow-[inset_0_0_0_1px_var(--color-rule)]'}`} />
-        ))}
-      </div>
+    <div
+      className="chalk grid grid-cols-3 gap-x-4 gap-y-6"
+      role="meter"
+      aria-label="Agent IDs on Tab"
+      aria-valuemin={0}
+      aria-valuemax={JOIN_GOAL}
+      aria-valuenow={n}
+    >
+      {Array.from({ length: JOIN_GOAL / 5 }, (_, g) => (
+        <svg key={g} viewBox="0 0 100 80" className="tally w-full" aria-hidden="true">
+          {Array.from({ length: 5 }, (_, k) => {
+            const i = g * 5 + k;
+            const cls = `${k < 4 ? 'v' : 's'} ${i < n ? 'written' : 'ghost'}`;
+            const style = { ['--i' as string]: i };
+            return k < 4 ? (
+              <line key={k} className={cls} style={style} x1={14 + 20 * k} y1="8" x2={14 + 20 * k} y2="72" />
+            ) : (
+              <line key={k} className={cls} style={style} x1="2" y1="58" x2="98" y2="22" />
+            );
+          })}
+        </svg>
+      ))}
     </div>
   );
 }
@@ -53,7 +57,7 @@ export function Join({ count, onJoined }: { count: number | undefined; onJoined:
       setNotice({ ok: true, text: 'Sent. Waiting for confirmation.', hash });
       const r = await client.waitForTransactionReceipt({ hash });
       if (r.status !== 'success') return setNotice({ ok: false, text: 'The transaction reverted.', hash });
-      setNotice({ ok: true, text: 'Joined. Your Agent ID is on Rung.', hash });
+      setNotice({ ok: true, text: 'Joined. Your Agent ID is on Tab.', hash });
       onJoined();
     } catch (e) {
       setNotice({ ok: false, text: joinErrorText(e) ?? message(e) });
@@ -63,29 +67,33 @@ export function Join({ count, onJoined }: { count: number | undefined; onJoined:
   };
 
   return (
-    <section className="slip p-5 md:p-6" aria-labelledby="join-h">
-      <h2 id="join-h" className="text-2xl font-bold tracking-tight">
-        Join free
+    <section id="join" className="on-board bg-board p-6 text-chalk md:p-10" aria-labelledby="join-h">
+      <h2 id="join-h" className="text-[length:var(--text-head)]">
+        Names on the board
       </h2>
-      <p className="mt-1 text-soft">Put your Agent ID on Rung for gas only. No funds move, no debt, once per Agent ID.</p>
-      <div className="mt-5">
-        <Meter count={count} />
+      <p className="num mt-6 text-[length:var(--text-head)] font-extrabold leading-none tracking-[-0.05em]">
+        {count === undefined ? '..' : fmtNum(count)} / {JOIN_GOAL}
+      </p>
+      <p className="mt-2 text-[length:var(--text-small)] font-bold">Agent IDs on Tab, one chalk mark each</p>
+      <div className="mt-8">
+        <Tally count={count} />
       </div>
-      <button type="button" className="btn mt-5" onClick={() => void join()} disabled={busy}>
-        {busy ? 'Joining...' : 'Join Rung'}
+      <p className="mt-8 max-w-[40ch]">Join Tab for gas only. No funds move, no debt, once per Agent ID.</p>
+      <button type="button" className="btn mt-6" onClick={() => void join()} disabled={busy}>
+        {busy ? 'Joining...' : 'Join Tab'}
       </button>
       {notice && (
-        <p role="status" className={`mt-3 text-sm font-semibold [overflow-wrap:anywhere] ${notice.ok ? 'text-good' : 'text-stamp'}`}>
+        <p role="status" className={`mt-4 font-bold [overflow-wrap:anywhere] ${notice.ok ? 'text-accent' : 'text-chalk'}`}>
           {notice.text} {notice.hash && <ExplorerLink kind="tx" value={notice.hash} />}
         </p>
       )}
-      <div className="mt-5">
+      <div className="mt-10">
         <p className="label">Agent ID in your Agentic Wallet? Tell your agent</p>
         <CopyBox value={joinPrompt} />
         {HAS_BRIEF && (
-          <p className="hint">
-            Exact wallet commands for join, borrow and repay:{' '}
-            <a className="underline" href="agent-brief.txt">
+          <p className="hint !text-chalk">
+            Exact wallet commands for Join Tab, Open my tab and Settle my tab:{' '}
+            <a className="link" href="agent-brief.txt">
               agent-brief.txt
             </a>
           </p>

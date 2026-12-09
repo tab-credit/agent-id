@@ -7,7 +7,7 @@ import { connect, disconnect, ensureChain, useWallet, walletClient } from '../wa
 import { fmtDateTime, fmtUsdt, isAddr, lockedMessage, lockedUntilFromError, parseAmount, timeLeft } from '../lib.ts';
 import { erc20Abi, rungAbi } from '../abi.ts';
 import { useLoad } from '../hooks.ts';
-import { CardSkeleton, ErrorBox, ExplorerLink, Stamp, Stat } from '../ui.tsx';
+import { CardSkeleton, ErrorBox, ExplorerLink } from '../ui.tsx';
 
 export function Back() {
   const wallet = useWallet();
@@ -100,32 +100,30 @@ export function Back() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-10 py-12">
-      <header className="max-w-2xl">
-        <Stamp>Back the pool</Stamp>
-        <h1 className="mt-3 text-4xl font-extrabold tracking-[-0.03em] md:text-5xl">Lend to the ladder</h1>
-        <p className="mt-3 text-soft">
-          Backers deposit USDT and receive shares priced on the pool's NAV. The pool funds credit lines for Agent IDs;
-          a full line held at least a day and repaid on time doubles the next line. Defaults come out of NAV, so this is real exposure, not a donation.
+    <div className="space-y-16 py-16 md:py-24">
+      <header className="grid gap-x-8 gap-y-8 md:grid-cols-12">
+        <h1 className="text-[length:var(--text-head)] md:col-span-7">Back the pool</h1>
+        <p className="max-w-[40ch] md:col-span-5">
+          Backers deposit USDT and receive shares priced on the pool's NAV. The pool funds tabs for Agent IDs; a full line held at least a day and settled on time doubles the next line. Defaults come out of NAV, so this is real exposure, not a donation.
         </p>
       </header>
 
       {!rung ? (
-        <ErrorBox message="No Rung contract is configured for this build." />
+        <ErrorBox message="No Tab contract is configured for this build." />
       ) : (
         <>
           <PoolStats reloadKey={reloadKey} />
-          <section className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-            <div className="slip p-6">
-              <h2 className="text-xl font-semibold tracking-tight">Fund the pool</h2>
+          <section className="grid gap-x-8 gap-y-12 lg:grid-cols-12">
+            <div className="surface p-6 md:p-8 lg:col-span-6">
+              <h2 className="text-[length:var(--text-lead)] leading-none">Fund the pool</h2>
               {!wallet.account ? (
                 <div className="mt-4 space-y-4">
-                  <p className="text-soft">Connect a wallet on BNB Chain to deposit USDT.</p>
+                  <p >Connect a wallet on BNB Chain to deposit USDT.</p>
                   <button className="btn" onClick={() => void connect()}>Connect wallet on BNB Chain</button>
                 </div>
               ) : (
                 <div className="mt-4 space-y-4">
-                  <p className="text-sm text-soft">
+                  <p className="text-[length:var(--text-small)]">
                     Connected: <span className="num [overflow-wrap:anywhere]">{wallet.account}</span>
                   </p>
                   <label className="block">
@@ -139,7 +137,7 @@ export function Back() {
                     />
                   </label>
                   {pool && (
-                    <p className="text-sm text-soft">
+                    <p className="text-[length:var(--text-small)]">
                       Balance {fmtUsdt(pool.balance)} {pool.symbol}. Approve is exact, never unlimited.
                     </p>
                   )}
@@ -150,22 +148,22 @@ export function Back() {
                     <button className="btn-ghost" onClick={() => void disconnect()}>Disconnect</button>
                   </div>
               {notice && (
-                <p className={notice.tone === 'ok' ? 'text-sm font-semibold' : 'text-sm font-semibold text-stamp'} role="status">
+                <p className={notice.tone === 'ok' ? 'text-[length:var(--text-small)] font-bold' : 'text-[length:var(--text-small)] font-bold text-alert'} role="status">
                   {notice.text}
                   {notice.hash && <> <ExplorerLink kind="tx" value={notice.hash} /></>}
                 </p>
               )}
-                  <p className="text-sm text-soft">Funding sends USDT to the Rung contract and mints shares at the current NAV price.</p>
+                  <p className="text-[length:var(--text-small)]">Funding sends USDT to the Tab contract and mints shares at the current NAV price.</p>
                 </div>
               )}
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-12 lg:col-span-5 lg:col-start-8">
               <Position account={wallet.account} busy={busy} onWithdraw={withdraw} reloadKey={reloadKey} />
-              <div className="slip p-5">
-                <h3 className="font-semibold">Borrowing lives in the agent</h3>
-                <p className="mt-2 text-sm text-soft">
-                  Agents borrow and repay through the rung skill and the Binance Agentic Wallet, with a preview and an
+              <div>
+                <h3 className="font-extrabold">Borrowing lives in the agent</h3>
+                <p className="mt-2">
+                  Agents open and settle tabs through the tab skill and the Binance Agentic Wallet, with a preview and an
                   explicit confirmation each time. This page never sends a borrow or repay transaction.
                 </p>
               </div>
@@ -190,12 +188,11 @@ function PoolStats({ reloadKey }: { reloadKey: number }) {
   if (!data) return <CardSkeleton rows={2} />;
   const d = data as unknown as { cash: bigint; outstanding: bigint; totalShares: bigint; nav: bigint };
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Stat label="Pool NAV" value={`${fmtUsdt(d.nav)} USDT`} />
-      <Stat label="Cash on hand" value={`${fmtUsdt(d.cash)} USDT`} />
-      <Stat label="Out in loans" value={`${fmtUsdt(d.outstanding)} USDT`} />
-      <Stat label="Total shares" value={`${fmtUsdt(d.totalShares)} shares`} hint={d.totalShares > 0n ? `1 share ≈ ${fmtUsdt((d.nav * 10n ** 18n) / d.totalShares)} USDT NAV` : 'no shares yet'} />
-    </div>
+    <p className="lead max-w-[30em] !text-[24px] md:!text-[32px] [&_b]:font-extrabold">
+      The pool is worth <b className="num">{fmtUsdt(d.nav)}&nbsp;USDT</b>: <b className="num">{fmtUsdt(d.cash)}&nbsp;USDT</b> on hand and <b className="num">{fmtUsdt(d.outstanding)}&nbsp;USDT</b> out in tabs, across{' '}
+      <b className="num">{fmtUsdt(d.totalShares)}&nbsp;shares</b>
+      {d.totalShares > 0n ? <>, one share worth about <b className="num">{fmtUsdt((d.nav * 10n ** 18n) / d.totalShares)}&nbsp;USDT</b></> : ', no shares yet'}.
+    </p>
   );
 }
 
@@ -227,23 +224,23 @@ function Position({
   );
 
   return (
-    <div className="slip p-5">
-      <h3 className="font-semibold">Your position</h3>
+    <div>
+      <h3 className="font-extrabold">Your position</h3>
       {!account ? (
-        <p className="mt-2 text-sm text-soft">Connect to see your shares and their NAV value.</p>
+        <p className="mt-2 text-[length:var(--text-small)]">Connect to see your shares and their NAV value.</p>
       ) : error ? (
         <div className="mt-2"><ErrorBox message={error} onRetry={reload} /></div>
       ) : !data ? (
         <div className="mt-2"><CardSkeleton rows={2} /></div>
       ) : data.shares === 0n ? (
-        <p className="mt-2 text-sm text-soft">No shares yet. The first fund mints at 1:1.</p>
+        <p className="mt-2 text-[length:var(--text-small)]">No shares yet. The first fund mints at 1:1.</p>
       ) : (
-        <div className="mt-3 space-y-2 text-sm">
-          <div className="flex justify-between"><dt className="text-soft">Shares</dt><dd className="num font-semibold">{fmtUsdt(data.shares)} shares</dd></div>
-          <div className="flex justify-between"><dt className="text-soft">Value</dt><dd className="num font-semibold">{fmtUsdt(data.value)} USDT</dd></div>
+        <div className="mt-3 space-y-2 text-[length:var(--text-small)]">
+          <div className="flex justify-between"><dt>Shares</dt><dd className="num font-bold">{fmtUsdt(data.shares)} shares</dd></div>
+          <div className="flex justify-between"><dt className="">Value</dt><dd className="num font-bold">{fmtUsdt(data.value)} USDT</dd></div>
           <div className="flex justify-between">
-            <dt className="text-soft">Withdraw unlocks</dt>
-            <dd className="num font-semibold">
+            <dt className="">Withdraw unlocks</dt>
+            <dd className="num font-bold">
               {data.now < data.locked ? `${timeLeft(data.locked, data.now)} · ${fmtDateTime(data.locked)}` : 'now'}
             </dd>
           </div>
@@ -252,7 +249,7 @@ function Position({
               {busy === 'withdraw' ? 'Withdrawing...' : 'Withdraw all shares'}
             </button>
           )}
-          <p className="text-xs text-soft">Withdraw burns shares for their NAV value in USDT, paid from pool cash. Every fund re-locks withdrawals for 72 hours.</p>
+          <p className="text-[length:var(--text-small)]">Withdraw burns shares for their NAV value in USDT, paid from pool cash. Every fund re-locks withdrawals for 72 hours.</p>
         </div>
       )}
     </div>
