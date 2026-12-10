@@ -8,3 +8,13 @@ contracts/broadcast/
 .taste-skill/
 FILM-BRIEF.md
 HANDOFF-*.md
+
+# Working notes, research and briefs stay local
+RULES.md
+SCOUT-BRIEF.md
+PLAN.md
+research/
+.progress/
+gtm/
+docs/WIN-CONDITIONS.md
+archive/
